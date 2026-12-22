@@ -1,6 +1,11 @@
 # Monitor de erros
 
 [![Testes](https://github.com/anac-borba/monitor-de-erros/actions/workflows/testes.yml/badge.svg)](https://github.com/anac-borba/monitor-de-erros/actions/workflows/testes.yml)
+![Node 22](https://img.shields.io/badge/node-22.13+-339933)
+![TypeScript](https://img.shields.io/badge/TypeScript-estrito-3178C6)
+![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-555)
+
+*Read in English: [README.en.md](README.en.md)*
 
 Um monitor de erros para sites e apps web, na linha do Sentry. Uma biblioteca pequena no site captura os erros que acontecem com quem usa. O servidor junta ocorrências da mesma causa, mostra o que a pessoa fez antes do erro e avisa quando algo novo quebra ou quando um erro resolvido volta.
 
@@ -109,3 +114,5 @@ tests/           testes
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).
+
+Quer contribuir? Veja o [CONTRIBUTING.md](CONTRIBUTING.md).
