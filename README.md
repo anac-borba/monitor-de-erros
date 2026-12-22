@@ -1,0 +1,111 @@
+# Monitor de erros
+
+[![Testes](https://github.com/anac-borba/monitor-de-erros/actions/workflows/testes.yml/badge.svg)](https://github.com/anac-borba/monitor-de-erros/actions/workflows/testes.yml)
+
+Um monitor de erros para sites e apps web, na linha do Sentry. Uma biblioteca pequena no site captura os erros que acontecem com quem usa. O servidor junta ocorrências da mesma causa, mostra o que a pessoa fez antes do erro e avisa quando algo novo quebra ou quando um erro resolvido volta.
+
+<img src="docs/painel.png" alt="Painel com a lista de erros agrupados, gráfico das últimas 24 horas e o detalhe de um erro com stack trace e passos da pessoa" width="100%">
+
+## O problema
+
+Quando um site quebra no navegador de alguém, quem fez o site normalmente nunca fica sabendo. O erro aparece no console da pessoa e some. Os meus próprios projetos tinham esse problema: eu só descobria um erro quando acontecia comigo.
+
+## O que ele faz
+
+- **Captura** erros não tratados, promessas rejeitadas e erros enviados à mão, com o caminho no código (stack trace).
+- **Agrupa** ocorrências da mesma causa num problema só, mesmo em versões diferentes do site.
+- **Mostra o contexto:** cliques, navegação, falhas de rede e mensagens de erro do console antes do problema, além de navegador, sistema e versão.
+- **Conta pessoas afetadas**, sem guardar quem são.
+- **Avisa** num webhook (Discord, Slack) quando aparece um erro novo, quando um erro resolvido volta numa versão nova ou quando um erro dispara.
+- **Protege dados pessoais:** e-mail, CPF, cartão e tokens são apagados antes de gravar.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+  site["Site com o SDK"] -- "erro + contexto" --> api["Servidor<br/>Node + TypeScript"]
+  api --> lgpd["Remove dados pessoais"] --> grupo["Impressão digital<br/>e agrupamento"] --> db[("SQLite")]
+  grupo -- "novo, voltou ou pico" --> hook["Webhook<br/>Discord / Slack"]
+  painel["Painel"] --> api
+```
+
+**Agrupamento.** Cada erro ganha uma impressão digital feita do tipo do erro e das três primeiras funções do próprio app no stack trace, com o nome do arquivo sem o hash do build e sem número de linha. Assim, o mesmo erro continua no mesmo grupo depois de um novo deploy, e erros diferentes na mesma linha não se misturam. Sem stack trace, o agrupamento usa a mensagem com números, ids e textos entre aspas trocados por marcadores.
+
+**Regressão.** Ao resolver um erro, o monitor guarda a versão em que ele foi visto por último. Se o erro voltar nessa mesma versão, provavelmente é alguém com a página antiga em cache, e ele continua resolvido. Se voltar numa versão diferente, o problema é reaberto como "voltou" e gera um aviso.
+
+## Decisões
+
+| Decisão | Motivo | Custo |
+|---|---|---|
+| O SDK envia como `text/plain` com `sendBeacon` | Não dispara a pré-verificação de CORS e o envio sobrevive à página fechando | O servidor precisa aceitar JSON em `text/plain` |
+| Stack trace lido no servidor, não no navegador | Não depende de confiar no que o cliente manda e funciona igual para Chrome, Firefox e Safari | Mais trabalho por evento no servidor |
+| Dados pessoais apagados antes de gravar | Um erro pode carregar o e-mail ou o CPF de alguém na mensagem ou na URL (LGPD) | Pode apagar algo útil para investigar, como um número que parece CPF |
+| Usuário guardado como hash com sal | Dá para contar pessoas afetadas sem saber quem são | Não dá para procurar os erros de uma pessoa específica |
+| Só os últimos 100 eventos por problema | O banco não cresce sem limite quando um erro dispara | Eventos antigos se perdem, mas os contadores continuam certos |
+| SQLite embutido do Node, sem framework | Zero dependências em produção, sobe com um comando | Um servidor só; para escalar, eu usaria Postgres e uma fila para a ingestão |
+
+## Testes
+
+```bash
+npm install
+npm test           # 19 testes
+npm run typecheck  # TypeScript estrito
+```
+
+Cobrem a leitura de stack trace do Chrome, do Firefox e do Safari, o agrupamento entre builds, a remoção de dados pessoais, regressões, picos, limite de envios, eventos grandes demais e a autenticação do painel.
+
+## Rodar
+
+```bash
+npm install
+npm run demo
+```
+
+Depois, abra http://localhost:4000 para ver o painel com dados de exemplo, e http://localhost:4000/demo para uma loja de teste em que cada botão causa um erro de verdade.
+
+Para uso real:
+
+```bash
+ADMIN_TOKEN=um-segredo ALERT_WEBHOOK=https://discord.com/api/webhooks/... npm start
+```
+
+E no site que vai ser monitorado:
+
+```html
+<script src="https://SEU-MONITOR/sdk.js"></script>
+<script>
+  Monitor.init({ endpoint: "https://SEU-MONITOR/api/CHAVE-DO-PROJETO/events", release: "1.0.0" });
+</script>
+```
+
+| Variável | Para que serve |
+|---|---|
+| `ADMIN_TOKEN` | Senha do painel. Sem ela, o painel fica aberto |
+| `ALERT_WEBHOOK` | Endereço do webhook para os avisos |
+| `PUBLIC_URL` | Endereço público, usado nos links dos avisos |
+| `DB_PATH` | Arquivo do banco (padrão: `monitor.db`) |
+| `SALT` | Sal do hash dos usuários. Defina um fixo para a contagem de pessoas sobreviver a reinícios |
+
+## Limites
+
+- Ainda não lê *source maps*, então em código minificado aparecem os nomes minificados.
+- O alerta de pico vive na memória e recomeça se o servidor reiniciar.
+- Os projetos são criados pela API (`POST /api/projects`); o painel ainda não tem essa tela.
+- O SQLite do Node ainda é experimental (Node 22.13 ou mais novo).
+
+## Estrutura
+
+```
+sdk/monitor.js   biblioteca que vai no site (sem dependências)
+src/stack.ts     leitura de stack trace dos navegadores
+src/fingerprint.ts  impressão digital e agrupamento
+src/scrub.ts     remoção de dados pessoais
+src/store.ts     banco, regressões e picos
+src/server.ts    API, ingestão e painel
+public/          painel e loja de demonstração
+tests/           testes
+```
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).

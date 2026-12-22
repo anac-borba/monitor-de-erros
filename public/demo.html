@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja de exemplo · teste do monitor</title>
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#fff;color:#17181A;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box}
+main{max-width:520px;width:100%}
+h1{font-size:28px;margin:0 0 6px}
+p{color:#6B6E73;margin:0 0 20px}
+.g{display:grid;gap:10px}
+button{min-height:48px;border-radius:10px;border:1px solid #E4E4E0;background:#F6F6F4;font:inherit;text-align:left;padding:0 16px;cursor:pointer}
+button:focus-visible{outline:2px solid #D9480F;outline-offset:2px}
+#out{margin-top:16px;font-size:14px;color:#2F9E44;min-height:22px}
+a{color:#D9480F}
+</style>
+</head>
+<body>
+<main>
+  <h1>Loja de exemplo</h1>
+  <p>Cada botão causa um erro de verdade nesta página. O SDK captura e envia para o monitor. Depois, veja no <a href="/">painel</a>.</p>
+  <div class="g">
+    <button id="b1" type="button">Somar carrinho vazio (TypeError)</button>
+    <button id="b2" type="button">Finalizar pedido (servidor responde 500)</button>
+    <button id="b3" type="button">Aplicar cupom (promessa rejeitada)</button>
+    <button id="b4" type="button">Erro com e-mail e CPF na mensagem</button>
+  </div>
+  <div id="out" role="status"></div>
+</main>
+<script src="/sdk.js"></script>
+<script>
+Monitor.init({ endpoint: location.origin + "/api/demo-loja/events", release: "1.5.0" });
+const out = (t) => { document.getElementById("out").textContent = t + " Enviado ao monitor."; };
+function somaCarrinho(itens) { return itens.reduce((s, i) => s + i.produto.preco, 0); }
+document.getElementById("b1").onclick = () => { out("TypeError lançado."); somaCarrinho([{ qtd: 1 }]); };
+document.getElementById("b2").onclick = async () => {
+  const r = await fetch("/demo/api/pedido", { method: "POST" });
+  out("Pedido falhou.");
+  if (!r.ok) throw new Error("Falha ao finalizar pedido: servidor respondeu " + r.status);
+};
+document.getElementById("b3").onclick = () => { out("Promessa rejeitada."); new Promise((_, rej) => setTimeout(() => rej(new Error("Tempo esgotado ao buscar cupom")), 50)); };
+document.getElementById("b4").onclick = () => { out("Erro com dados pessoais lançado."); throw new Error("Cadastro inválido para ana@exemplo.com, CPF 123.456.789-09"); };
+</script>
+</body>
+</html>

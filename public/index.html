@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor de erros</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#F6F6F4;--panel:#FFFFFF;--line:#E4E4E0;--ink:#17181A;--muted:#6B6E73;--acc:#D9480F;--ok:#2F9E44;--soft:#F1F1EE;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mono{font-family:var(--mono)}.muted{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,input[type=search],input[type=password]{min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px;font-size:15px}
+.tabs{display:flex;gap:4px;background:var(--soft);padding:3px;border-radius:9px}
+.tabs button{border:0;background:none;min-height:30px}
+.tabs button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:600}
+</style>
+<header>
+  <div class="brand"><i aria-hidden="true"></i>Monitor de erros</div>
+  <div class="tools">
+    <label class="muted" for="proj">Projeto</label><select id="proj"></select>
+    <div class="tabs" role="group" aria-label="Situação">
+      <button type="button" data-st="unresolved" aria-pressed="true">Abertos</button>
+      <button type="button" data-st="resolved" aria-pressed="false">Resolvidos</button>
+      <button type="button" data-st="ignored" aria-pressed="false">Ignorados</button>
+    </div>
+    <input id="q" type="search" placeholder="Buscar erro" aria-label="Buscar erro">
+  </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;padding:20px 24px;max-width:1500px}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;align-self:start}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 96px 64px;gap:12px;align-items:center;padding:12px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;width:100%;text-align:left;min-height:0}
+.row:last-child{border-bottom:0}
+.row[aria-pressed=true]{background:#FFF4EE}
+.t{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t b{color:var(--acc);font-weight:600}
+.c{display:block;font:400 12px var(--mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;margin-right:6px;vertical-align:1px}
+.b-new{background:#FFE8DC;color:#A8390B}.b-reg{background:#FDE2E2;color:#B42318}
+.spark{display:flex;align-items:flex-end;gap:1px;height:28px}
+.spark i{flex:1;background:#E9A27F;border-radius:1px;min-height:1px}
+.num{text-align:right;font:500 15px var(--mono)}.num small{display:block;font:400 11px Inter,sans-serif;color:var(--muted)}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+</style>
+<main>
+  <section class="list" id="list" aria-label="Erros"></section>
+
+  <style>
+  #detail{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;align-self:start;position:sticky;top:16px}
+  @media(max-width:1000px){#detail{position:static}}
+  #detail h1{font-size:20px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
+  .acts{display:flex;gap:8px;margin:14px 0 18px;flex-wrap:wrap}
+  .pri{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+  .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+  @media(max-width:600px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .facts div{background:var(--soft);border-radius:8px;padding:10px}
+  .facts b{display:block;font:500 16px var(--mono)}.facts span{font-size:12px;color:var(--muted)}
+  h2{font-size:13px;margin:18px 0 8px}
+  .frames{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .fr{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);font:400 12.5px var(--mono)}
+  .fr:last-child{border-bottom:0}
+  .fr.app{background:#FFF8F3}.fr.app b{color:var(--acc)}
+  .fr span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .crumbs{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);margin-left:6px}
+  .crumbs li{padding:4px 0 4px 14px;position:relative;font-size:13px}
+  .crumbs li::before{content:"";position:absolute;left:-6px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid #C9C9C4}
+  .crumbs li:last-child::before{border-color:var(--acc);background:var(--acc)}
+  .crumbs time{font:400 11px var(--mono);color:var(--muted);margin-right:8px}
+  .crumbs em{font-style:normal;font-size:11px;color:var(--muted);margin-right:6px}
+  .bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  @media(max-width:600px){.bars{grid-template-columns:minmax(0,1fr)}}
+  .bar{font-size:12.5px;margin:4px 0}
+  .bar div{display:flex;justify-content:space-between;gap:8px}
+  .bar i{display:block;height:5px;border-radius:3px;background:#E9A27F;margin-top:3px}
+  </style>
+  <section id="detail" aria-live="polite"><p class="muted">Escolha um erro na lista.</p></section>
+</main>
+
+<style>
+#gate{position:fixed;inset:0;background:rgba(23,24,26,.4);display:none;align-items:center;justify-content:center;padding:16px}
+#gate.on{display:flex}
+#gate form{background:var(--panel);padding:24px;border-radius:12px;display:grid;gap:12px;width:min(360px,100%)}
+</style>
+<div id="gate"><form id="gateForm"><b>Token de administração</b><input id="tok" type="password" autocomplete="off" aria-label="Token"><button class="pri" type="submit">Entrar</button><span id="gateMsg" class="muted" role="status"></span></form></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'agora' : s < 3600 ? `há ${Math.round(s / 60)} min` : s < 86400 ? `há ${Math.round(s / 3600)} h` : `há ${Math.round(s / 86400)} d`; };
+const hms = (t) => new Date(t).toLocaleTimeString('pt-BR');
+let token = ''; try { token = localStorage.getItem('monitorToken') || ''; } catch {}
+let project = null, status = 'unresolved', selected = null, issues = [];
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'X-Admin-Token': token, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  if (r.status === 401) { $('gate').classList.add('on'); $('tok').focus(); throw new Error('auth'); }
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function loadProjects() {
+  const ps = await api('/api/projects');
+  $('proj').innerHTML = ps.map((p) => `<option value="${p.id}">${esc(p.name)}${p.open ? ` (${p.open})` : ''}</option>`).join('');
+  project = project || ps[0]?.id; $('proj').value = project;
+  const m = location.hash.match(/^#problema-(\d+)$/); if (m) selected = Number(m[1]);
+  loadIssues();
+}
+
+async function loadIssues() {
+  if (!project) { $('list').innerHTML = '<div class="empty">Nenhum projeto ainda.</div>'; return; }
+  issues = await api(`/api/projects/${project}/issues?status=${status}&q=${encodeURIComponent($('q').value)}`);
+  if (!issues.some((i) => i.id === selected)) selected = issues[0]?.id ?? selected;
+  $('list').innerHTML = issues.length ? issues.map((i) => {
+    const max = Math.max(1, ...i.hours);
+    const badge = i.regressed ? '<span class="badge b-reg">voltou</span>' : i.isNew && status === 'unresolved' ? '<span class="badge b-new">novo</span>' : '';
+    return `<button class="row" type="button" data-id="${i.id}" aria-pressed="${i.id === selected}">
+      <span><span class="t">${badge}<b>${esc(i.type)}</b> ${esc(i.message)}</span><span class="c">${esc(i.culprit || '—')}</span>
+      <span class="meta">${ago(i.last_seen)} · primeira vez ${ago(i.first_seen)}${i.first_release ? ' na ' + esc(i.first_release) : ''}</span></span>
+      <span class="spark" title="Últimas 24 horas" aria-label="Ocorrências nas últimas 24 horas">${i.hours.map((h) => `<i style="height:${(h / max) * 100}%"></i>`).join('')}</span>
+      <span class="num">${i.count}<small>${i.users} ${i.users === 1 ? 'pessoa' : 'pessoas'}</small></span></button>`;
+  }).join('') : `<div class="empty">${status === 'unresolved' ? 'Nenhum erro aberto. Tudo funcionando.' : 'Nada por aqui.'}</div>`;
+  loadDetail();
+}
+
+async function loadDetail() {
+  if (!selected) { $('detail').innerHTML = '<p class="muted">Escolha um erro na lista.</p>'; return; }
+  const d = await api('/api/issues/' + selected).catch(() => null); if (!d) return;
+  const i = d.issue, e = d.events[0] || {};
+  const bar = (title, rows) => { const tot = rows.reduce((a, r) => a + r.n, 0) || 1; return `<div><h2>${title}</h2>${rows.map((r) => `<div class="bar"><div><span>${esc(r.name || '—')}</span><span class="mono">${Math.round((r.n / tot) * 100)}%</span></div><i style="width:${(r.n / tot) * 100}%"></i></div>`).join('')}</div>`; };
+  const act = i.status === 'unresolved'
+    ? `<button class="pri" data-act="resolve">Resolver${i.last_release ? ' na ' + esc(i.last_release) : ''}</button><button data-act="ignore">Ignorar</button>`
+    : `<button class="pri" data-act="reopen">Reabrir</button>`;
+  $('detail').innerHTML = `<div class="c">${esc(i.culprit || '')}</div><h1><span style="color:var(--acc)">${esc(i.type)}</span> ${esc(i.message)}</h1>
+    <div class="acts">${act}</div>
+    <div class="facts"><div><b>${i.count}</b><span>ocorrências</span></div><div><b>${i.users}</b><span>pessoas</span></div>
+      <div><b>${esc(i.first_release || '—')}</b><span>apareceu na versão</span></div><div><b>${ago(i.last_seen)}</b><span>última vez</span></div></div>
+    <h2>Onde aconteceu</h2><div class="frames">${(e.frames || []).map((f) => `<div class="fr${f.inApp ? ' app' : ''}"><b>${esc(f.fn)}</b><span>${esc(f.file.replace(/^https?:\/\/[^/]+/, ''))}${f.line ? ':' + f.line + ':' + f.col : ''}</span></div>`).join('') || '<div class="fr"><span>Sem stack trace.</span></div>'}</div>
+    <h2>O que a pessoa fez antes</h2><ol class="crumbs">${(e.breadcrumbs || []).map((b) => `<li><time>${hms(b.ts)}</time><em>${esc(b.kind)}</em>${esc(b.text)}</li>`).join('')}<li><time>${e.ts ? hms(e.ts) : ''}</time><em>erro</em>${esc(i.type)}</li></ol>
+    <div class="bars">${bar('Navegador', d.browsers)}${bar('Sistema', d.os)}${bar('Versão', d.releases)}</div>
+    <p class="meta">Última ocorrência em ${esc(e.url || '—')}</p>`;
+}
+
+$('list').addEventListener('click', (ev) => { const b = ev.target.closest('.row'); if (!b) return; selected = Number(b.dataset.id); history.replaceState(null, '', '#problema-' + selected);
+  document.querySelectorAll('.row').forEach((r) => r.setAttribute('aria-pressed', String(r === b))); loadDetail(); });
+$('detail').addEventListener('click', async (ev) => { const b = ev.target.closest('[data-act]'); if (!b) return; await api(`/api/issues/${selected}/${b.dataset.act}`, { method: 'POST' }); loadIssues(); });
+document.querySelector('.tabs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-st]'); if (!b) return; status = b.dataset.st;
+  document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); selected = null; loadIssues(); });
+$('proj').addEventListener('change', () => { project = Number($('proj').value); selected = null; loadIssues(); });
+let deb; $('q').addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(loadIssues, 250); });
+$('gateForm').addEventListener('submit', async (ev) => { ev.preventDefault(); token = $('tok').value.trim(); try { localStorage.setItem('monitorToken', token); } catch {}
+  $('gate').classList.remove('on'); loadProjects().catch(() => { $('gateMsg').textContent = 'Token inválido.'; }); });
+loadProjects().catch(() => {});
+setInterval(() => { if (!document.hidden && project) loadIssues().catch(() => {}); }, 10000);
+}
+</script>
+</body>
+</html>

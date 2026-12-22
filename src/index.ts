@@ -1,0 +1,22 @@
+import { webhookSender } from "./alerts.ts";
+import { seed } from "./seed.ts";
+import { createApp } from "./server.ts";
+import { Monitor } from "./store.ts";
+
+const port = Number(process.env.PORT ?? 4000);
+const demo = process.env.DEMO === "1";
+const base = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
+const sendAlert = webhookSender(process.env.ALERT_WEBHOOK, base);
+let fake: number | null = null;
+const mon = new Monitor(demo ? ":memory:" : process.env.DB_PATH ?? "monitor.db", (a) => { if (fake === null) sendAlert(a); else return; },
+  () => fake ?? Date.now(), process.env.SALT);
+
+if (demo) {
+  const { key } = mon.createProject("Loja de exemplo", base, "demo-loja");
+  seed(mon, key, Date.now(), (t) => { fake = t; });
+  fake = null;
+}
+if (!process.env.ADMIN_TOKEN) console.warn("Atenção: sem ADMIN_TOKEN, o painel fica aberto para quem acessar o endereço.");
+createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo }).listen(port, () => {
+  console.log(`Painel: ${base}` + (demo ? `  ·  Página de teste: ${base}/demo` : ""));
+});

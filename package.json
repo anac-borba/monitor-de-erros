@@ -1,0 +1,21 @@
+{
+  "name": "monitor-de-erros",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monitor de erros para apps web: captura, agrupa e avisa quando algo quebra.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/index.ts",
+    "demo": "DEMO=1 node --disable-warning=ExperimentalWarning --import tsx src/index.ts",
+    "test": "node --disable-warning=ExperimentalWarning --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "5.9"
+  }
+}
