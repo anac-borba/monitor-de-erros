@@ -6,7 +6,7 @@
 
 An error monitor for websites and web apps, in the spirit of Sentry. A small library on the site captures the errors that happen to real users. The server groups occurrences of the same cause, shows what the person did before the error, and alerts you when something new breaks or when a resolved error comes back.
 
-<img src="docs/painel.png" alt="Dashboard with grouped errors, a 24-hour chart and the detail of an error with stack trace and user steps" width="100%">
+<img src="docs/demo.gif" alt="Each button in the test shop causes an error; the dashboard groups them and shows the stack trace and what the person did before" width="100%">
 
 ## The problem
 
