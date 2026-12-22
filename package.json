@@ -11,7 +11,8 @@
     "start": "node --disable-warning=ExperimentalWarning --import tsx src/index.ts",
     "demo": "DEMO=1 node --disable-warning=ExperimentalWarning --import tsx src/index.ts",
     "test": "node --disable-warning=ExperimentalWarning --import tsx --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "cobertura": "node --experimental-test-coverage --test-reporter=tap --disable-warning=ExperimentalWarning --import tsx --test --test-coverage-include='src/**' --test-coverage-include='sdk/**' tests/*.test.ts | sed -n '/start of coverage report/,/end of coverage report/p' | sed 's/^# //'"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

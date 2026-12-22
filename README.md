@@ -1,6 +1,7 @@
 # Monitor de erros
 
 [![Testes](https://github.com/anac-borba/monitor-de-erros/actions/workflows/testes.yml/badge.svg)](https://github.com/anac-borba/monitor-de-erros/actions/workflows/testes.yml)
+![Cobertura 96%](https://img.shields.io/badge/cobertura-96%25-2ea44f)
 ![Node 22](https://img.shields.io/badge/node-22.13+-339933)
 ![TypeScript](https://img.shields.io/badge/TypeScript-estrito-3178C6)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-555)
