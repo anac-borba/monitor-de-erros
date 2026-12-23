@@ -1,0 +1,27 @@
+name: Publicar o SDK no npm
+
+# Roda à mão, em Actions > "Publicar o SDK no npm" > Run workflow.
+# Precisa do segredo NPM_TOKEN (um token de automação do npm).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # selo de procedência do npm
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk-npm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm test
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

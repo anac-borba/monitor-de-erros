@@ -93,6 +93,8 @@ E no site que vai ser monitorado:
 </script>
 ```
 
+O SDK também está pronto para o npm em [`sdk-npm/`](sdk-npm), como **monitor-de-erros-sdk**, com tipos para TypeScript: `import { init } from "monitor-de-erros-sdk"`.
+
 | Variável | Para que serve |
 |---|---|
 | `ADMIN_TOKEN` | Senha do painel. Sem ela, o painel fica aberto |

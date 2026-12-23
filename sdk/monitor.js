@@ -81,4 +81,4 @@
   }
 
   global.Monitor = { init: init, capture: capture, breadcrumb: crumb, setUser: function (id) { if (cfg) cfg.user = id; } };
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

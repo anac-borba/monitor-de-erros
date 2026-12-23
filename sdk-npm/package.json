@@ -1,0 +1,21 @@
+{
+  "name": "monitor-de-erros-sdk",
+  "version": "1.0.0",
+  "description": "Browser SDK for monitor-de-erros: captures uncaught errors, rejected promises and breadcrumbs, and sends them to your self-hosted error monitor.",
+  "keywords": ["error-monitoring", "error-tracking", "sentry-alternative", "browser", "self-hosted"],
+  "license": "MIT",
+  "author": "Ana Clara Alcântara (https://anac-borba.github.io)",
+  "repository": { "type": "git", "url": "git+https://github.com/anac-borba/monitor-de-erros.git", "directory": "sdk-npm" },
+  "homepage": "https://github.com/anac-borba/monitor-de-erros#readme",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "files": ["index.js", "index.d.ts", "monitor.js", "README.md", "LICENSE"],
+  "sideEffects": ["./monitor.js"],
+  "scripts": {
+    "prepare-files": "cp ../sdk/monitor.js monitor.js && cp ../LICENSE LICENSE",
+    "prepack": "npm run prepare-files",
+    "test": "npm run prepare-files && node --test test.js"
+  }
+}
