@@ -3,8 +3,8 @@ FROM node:22-slim
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
-# tsx roda o TypeScript direto; o resto das dependências de desenvolvimento fica de fora.
-RUN npm ci && npm prune --omit=dev && npm install --no-save tsx@4
+# Só as dependências de produção; o tsx (que roda o TypeScript direto) está entre elas.
+RUN npm ci --omit=dev
 COPY src ./src
 COPY sdk ./sdk
 COPY public ./public
