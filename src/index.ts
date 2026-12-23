@@ -17,6 +17,6 @@ if (demo) {
   fake = null;
 }
 if (!process.env.ADMIN_TOKEN) console.warn("Atenção: sem ADMIN_TOKEN, o painel fica aberto para quem acessar o endereço.");
-createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo }).listen(port, () => {
+createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo, trustProxy: process.env.TRUST_PROXY === "1" }).listen(port, () => {
   console.log(`Painel: ${base}` + (demo ? `  ·  Página de teste: ${base}/demo` : ""));
 });

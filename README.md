@@ -89,6 +89,7 @@ E no site que vai ser monitorado:
 | Variável | Para que serve |
 |---|---|
 | `ADMIN_TOKEN` | Senha do painel. Sem ela, o painel fica aberto |
+| `TRUST_PROXY` | Use `1` só atrás de um proxy seu (nginx, Cloudflare). Aí o limite por IP lê o `X-Forwarded-For`; sem isso, o cabeçalho é ignorado para ninguém furar o limite |
 | `ALERT_WEBHOOK` | Endereço do webhook para os avisos |
 | `PUBLIC_URL` | Endereço público, usado nos links dos avisos |
 | `DB_PATH` | Arquivo do banco (padrão: `monitor.db`) |

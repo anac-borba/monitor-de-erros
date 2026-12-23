@@ -9,9 +9,15 @@ const ROOT = new URL("..", import.meta.url);
 const file = (p: string) => readFileSync(new URL(p, ROOT));
 const MAX_BODY = 64 * 1024;
 
-export interface Options { adminToken?: string; perMinute?: number; demo?: boolean }
+export interface Options {
+  adminToken?: string; perMinute?: number; demo?: boolean;
+  /** Só confie no X-Forwarded-For atrás de um proxy seu; senão qualquer um troca de IP a cada envio e fura o limite. */
+  trustProxy?: boolean;
+}
 
 export function createApp(mon: Monitor, opt: Options = {}) {
+  const clientIp = (req: IncomingMessage) =>
+    (opt.trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0]!.trim() : "") || req.socket.remoteAddress || "";
   const byKey = new RateLimiter(opt.perMinute ?? 120);
   const byIp = new RateLimiter((opt.perMinute ?? 120) * 2);
   const static_ = {
@@ -49,7 +55,7 @@ export function createApp(mon: Monitor, opt: Options = {}) {
         const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST" };
         if (req.method === "OPTIONS") return send(res, 204, undefined, cors);
         if (req.method !== "POST") return send(res, 405, { error: "use POST" }, cors);
-        const key = ing[1]!, ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0]!.trim();
+        const key = ing[1]!, ip = clientIp(req);
         if (!mon.projectByKey(key)) return send(res, 404, { error: "projeto não encontrado" }, cors);
         if (!byKey.take(key) || !byIp.take(ip)) return send(res, 429, { error: "muitos eventos" }, { ...cors, "Retry-After": "60" });
         let body: any;
