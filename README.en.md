@@ -15,6 +15,13 @@ An error monitor for websites and web apps, in the spirit of Sentry. A small lib
 
 When a site breaks in someone's browser, its author usually never finds out. The error shows up in that person's console and disappears. My own projects had this problem: I only found out about an error when it happened to me.
 
+
+## Live, watching my portfolio
+
+The monitor runs on [Render](https://render.com) (free plan, using the [`Dockerfile`](Dockerfile) and [`render.yaml`](render.yaml)) and receives real errors from my [portfolio](https://anac-borba.github.io) and the demos published there. The `PROJETOS` variable creates the project with a fixed key at startup, and each new error arrives right away through the Discord webhook.
+
+On the free plan the service sleeps after 15 idle minutes and its disk is wiped on restart, so the dashboard only keeps what arrived since it last woke up. The Discord alerts stay.
+
 ## What it does
 
 - **Captures** unhandled errors, rejected promises and manually sent errors, with the stack trace.

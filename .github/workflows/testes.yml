@@ -21,3 +21,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run cobertura >> $GITHUB_STEP_SUMMARY
+
+  imagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construir e subir a imagem do Docker
+        run: |
+          docker build -t monitor .
+          docker run -d -p 4000:4000 -e ADMIN_TOKEN=x -e PROJETOS="Teste|https://exemplo.com|chave-teste" --name m monitor
+          for i in $(seq 1 30); do curl -fs localhost:4000/healthz && break; sleep 1; done
+          curl -fs -X POST localhost:4000/api/chave-teste/events -d '{"message":"ok","stack":""}'
+          curl -fs -H 'x-admin-token: x' localhost:4000/api/projects | grep -q chave-teste

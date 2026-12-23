@@ -18,6 +18,13 @@ Um monitor de erros para sites e apps web, na linha do Sentry. Uma biblioteca pe
 
 Quando um site quebra no navegador de alguém, quem fez o site normalmente nunca fica sabendo. O erro aparece no console da pessoa e some. Os meus próprios projetos tinham esse problema: eu só descobria um erro quando acontecia comigo.
 
+
+## No ar, vigiando o meu portfólio
+
+O monitor roda no [Render](https://render.com) (plano gratuito, com o [`Dockerfile`](Dockerfile) e o [`render.yaml`](render.yaml)) e recebe os erros de verdade do meu [portfólio](https://anac-borba.github.io) e das demonstrações publicadas nele. A variável `PROJETOS` cria o projeto com chave fixa ao iniciar, e cada erro novo chega na hora pelo webhook do Discord.
+
+No plano gratuito o serviço dorme depois de 15 minutos parado e o disco é apagado quando ele reinicia, então o painel guarda só o que chegou desde a última vez que acordou. Os avisos no Discord ficam.
+
 ## O que ele faz
 
 - **Captura** erros não tratados, promessas rejeitadas e erros enviados à mão, com o caminho no código (stack trace).
@@ -90,6 +97,7 @@ E no site que vai ser monitorado:
 |---|---|
 | `ADMIN_TOKEN` | Senha do painel. Sem ela, o painel fica aberto |
 | `TRUST_PROXY` | Use `1` só atrás de um proxy seu (nginx, Cloudflare). Aí o limite por IP lê o `X-Forwarded-For`; sem isso, o cabeçalho é ignorado para ninguém furar o limite |
+| `PROJETOS` | Projetos criados ao iniciar, com chave fixa: `Nome\|https://origem\|chave`, separados por `;` |
 | `ALERT_WEBHOOK` | Endereço do webhook para os avisos |
 | `PUBLIC_URL` | Endereço público, usado nos links dos avisos |
 | `DB_PATH` | Arquivo do banco (padrão: `monitor.db`) |

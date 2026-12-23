@@ -48,6 +48,7 @@ export function createApp(mon: Monitor, opt: Options = {}) {
   return createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     const path = url.pathname;
+    if (path === "/healthz") return send(res, 200, { ok: true });
     try {
       // Ingestão: aberta a qualquer site (CORS), protegida pela chave do projeto e por limite de envios.
       const ing = path.match(/^\/api\/([A-Za-z0-9_-]{6,64})\/events$/);

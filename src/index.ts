@@ -16,6 +16,13 @@ if (demo) {
   seed(mon, key, Date.now(), (t) => { fake = t; });
   fake = null;
 }
+// PROJETOS cria projetos com chave fixa ao iniciar, se ainda não existirem, para que os
+// sites monitorados continuem enviando para a mesma chave depois de um banco novo.
+// Formato: "Nome|https://origem|chave;Outro|https://outra|outra-chave".
+for (const item of (process.env.PROJETOS ?? "").split(";").map((s) => s.trim()).filter(Boolean)) {
+  const [name, origin, key] = item.split("|").map((s) => s.trim());
+  if (name && key && !mon.projectByKey(key)) mon.createProject(name, origin || undefined, key);
+}
 if (!process.env.ADMIN_TOKEN) console.warn("Atenção: sem ADMIN_TOKEN, o painel fica aberto para quem acessar o endereço.");
 createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo, trustProxy: process.env.TRUST_PROXY === "1" }).listen(port, () => {
   console.log(`Painel: ${base}` + (demo ? `  ·  Página de teste: ${base}/demo` : ""));

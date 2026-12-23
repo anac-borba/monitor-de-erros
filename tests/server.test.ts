@@ -60,3 +60,10 @@ test("não deixa furar o limite por IP trocando o X-Forwarded-For", async () => 
   assert.equal((await enviar(chaves[2]!, 99)).status, 429);
   s.close();
 });
+
+test("responde à verificação de saúde sem token", async () => {
+  const s = await start();
+  const r = await fetch(`${s.base}/healthz`);
+  assert.equal(r.status, 200);
+  s.close();
+});

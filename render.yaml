@@ -1,0 +1,17 @@
+# Blueprint do Render: cria o serviço com um clique em
+# https://dashboard.render.com/blueprint/new?repo=https://github.com/anac-borba/monitor-de-erros
+services:
+  - type: web
+    name: monitor-de-erros
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: PUBLIC_URL
+        value: https://monitor-de-erros.onrender.com
+      - key: PROJETOS
+        value: "Portfólio|https://anac-borba.github.io|portfolio-anac-borba"
+      - key: ALERT_WEBHOOK
+        sync: false
