@@ -7,6 +7,8 @@
 
 An error monitor for websites and web apps, in the spirit of Sentry. A small library on the site captures the errors that happen to real users. The server groups occurrences of the same cause, shows what the person did before the error, and alerts you when something new breaks or when a resolved error comes back.
 
+**[Open the demo](https://anac-borba.github.io/monitor-de-erros/)**: the server code runs in the browser with SQLite compiled to WebAssembly, and a test shop sends real errors to the dashboard.
+
 <img src="docs/demo.gif" alt="Each button in the test shop causes an error; the dashboard groups them and shows the stack trace and what the person did before" width="100%">
 
 ## The problem

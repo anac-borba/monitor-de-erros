@@ -10,6 +10,8 @@
 
 Um monitor de erros para sites e apps web, na linha do Sentry. Uma biblioteca pequena no site captura os erros que acontecem com quem usa. O servidor junta ocorrências da mesma causa, mostra o que a pessoa fez antes do erro e avisa quando algo novo quebra ou quando um erro resolvido volta.
 
+**[Abrir a demonstração](https://anac-borba.github.io/monitor-de-erros/)**: o código do servidor roda no navegador, com o SQLite em WebAssembly, e uma loja de teste manda erros de verdade para o painel.
+
 <img src="docs/demo.gif" alt="Cada botão da loja de teste causa um erro; o painel agrupa os erros e mostra o stack trace e o que a pessoa fez antes" width="100%">
 
 ## O problema
