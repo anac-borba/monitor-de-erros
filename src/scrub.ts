@@ -1,4 +1,3 @@
-// Remove dados pessoais antes de gravar (LGPD): e-mail, CPF, cartão, tokens e parâmetros sensíveis de URL.
 const RULES: Array<[RegExp, string]> = [
   [/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+/g, "[token]"],
   [/\b(?:bearer|token)\s+[A-Za-z0-9._~+/-]{16,}=*/gi, "[token]"],

@@ -1,4 +1,3 @@
-// Dados de exemplo para a demonstração: uma "loja" com erros reais de front-end ao longo de 24 horas.
 import type { Monitor } from "./store.ts";
 
 const UA = {
@@ -21,7 +20,6 @@ const ERRORS = [
 export function seed(mon: Monitor, key: string, now: number, setNow: (t: number) => void) {
   const rnd = (() => { let s = 42; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
   const crumbs = [{ kind: "navegação", text: "/carrinho" }, { kind: "clique", text: "button#finalizar “Finalizar compra”" }];
-  // Em ordem cronológica, para "primeira vez" e "última vez" saírem certos.
   const times = Array.from({ length: 260 }, () => now - Math.floor(rnd() * 24 * 3_600_000)).sort((x, y) => x - y);
   for (const t of times) {
     const r = rnd() * 67; let acc = 0;

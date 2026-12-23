@@ -1,4 +1,3 @@
-// Guarda projetos, problemas (erros agrupados) e eventos num SQLite, e decide quando avisar.
 import { createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { culprit, fingerprint } from "./fingerprint.ts";
@@ -29,9 +28,9 @@ CREATE TABLE IF NOT EXISTS issue_users (issue_id INTEGER NOT NULL, user_hash TEX
 CREATE TABLE IF NOT EXISTS issue_hours (issue_id INTEGER NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (issue_id, hour));
 `;
 
-const KEEP_EVENTS = 100;     // eventos guardados por problema (os contadores continuam somando)
-const SPIKE_COUNT = 50;      // pico: 50 ocorrências…
-const SPIKE_WINDOW = 5 * 60_000; // …em 5 minutos
+const KEEP_EVENTS = 100;
+const SPIKE_COUNT = 50;
+const SPIKE_WINDOW = 5 * 60_000;
 const SPIKE_COOLDOWN = 30 * 60_000;
 
 const clip = (s: unknown, n: number) => (s == null ? null : String(s).slice(0, n));
@@ -53,8 +52,6 @@ export class Monitor {
     try { const r = fn(); this.db.exec("COMMIT"); return r; } catch (e) { this.db.exec("ROLLBACK"); throw e; }
   }
 
-  // ---------- projetos ----------
-
   createProject(name: string, origin?: string, key = randomBytes(12).toString("base64url")) {
     const r = this.db.prepare("INSERT INTO projects (name, key, origin, created_at) VALUES (?, ?, ?, ?)")
       .run(clip(name, 60) || "Projeto", key, origin ?? null, this.now());
@@ -69,8 +66,6 @@ export class Monitor {
     return this.db.prepare(`SELECT p.id, p.name, p.key, p.origin,
       (SELECT COUNT(*) FROM issues i WHERE i.project_id = p.id AND i.status = 'unresolved') AS open FROM projects p ORDER BY p.id`).all();
   }
-
-  // ---------- ingestão ----------
 
   ingest(projectKey: string, e: IncomingEvent, userAgent?: string): { issueId: number; isNew: boolean } {
     const project = this.projectByKey(projectKey);
@@ -100,7 +95,6 @@ export class Monitor {
         issue = { id: Number(r.lastInsertRowid), status: "unresolved" };
         alerts.push({ kind: "new", project: project.name, issueId: issue.id, title: `${type}: ${message}`, culprit: culprit(frames), release });
       } else if (issue.status === "resolved" && (!issue.resolved_in || release !== issue.resolved_in)) {
-        // Voltou depois de resolvido, numa versão diferente da que tinha o conserto: regressão.
         this.db.prepare("UPDATE issues SET status = 'unresolved', regressed_at = ? WHERE id = ?").run(t, issue.id);
         alerts.push({ kind: "regression", project: project.name, issueId: issue.id, title: `${type}: ${message}`, culprit: issue.culprit, release });
       }
@@ -134,12 +128,9 @@ export class Monitor {
     return null;
   }
 
-  // ---------- painel ----------
-
   setStatus(issueId: number, status: "resolved" | "ignored" | "unresolved") {
     const issue = this.db.prepare("SELECT last_release FROM issues WHERE id = ?").get(issueId) as { last_release: string | null } | undefined;
     if (!issue) return false;
-    // "Resolvido" vale a partir da versão em que o erro foi visto por último: se voltar numa versão diferente, é regressão.
     this.db.prepare("UPDATE issues SET status = ?, resolved_in = ?, resolved_at = ? WHERE id = ?")
       .run(status, status === "resolved" ? issue.last_release : null, status === "resolved" ? this.now() : null, issueId);
     return true;

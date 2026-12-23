@@ -11,7 +11,6 @@ import threading
 
 from playwright.sync_api import sync_playwright, expect
 
-
 def servir(pasta):
     class Silencioso(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
@@ -20,7 +19,6 @@ def servir(pasta):
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{srv.server_address[1]}/"
-
 
 def rodar(verificar):
     url = servir(sys.argv[1])
@@ -37,16 +35,12 @@ def rodar(verificar):
         sys.exit("Erros de JavaScript na página:\n" + "\n".join(esperados))
     print("demonstração ok")
 
-
 def verificar(pg, expect):
-    # O painel abre com os erros de exemplo, agrupados.
     expect(pg.locator("#list")).to_contain_text("TypeError", timeout=30000)
-    # A loja de teste manda um erro de verdade, com e-mail e CPF, que chega limpo ao painel.
     pg.click("#dLoja")
     pg.frame_locator("#loja iframe").locator("#b4").click()
     expect(pg.locator("#list")).to_contain_text("[e-mail]", timeout=15000)
     expect(pg.locator("#list")).not_to_contain_text("ana@exemplo.com")
-
 
 verificar.erros_esperados = ["Cadastro inválido"]
 

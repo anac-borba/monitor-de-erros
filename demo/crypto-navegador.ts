@@ -1,4 +1,3 @@
-// Substitui node:crypto no navegador: só o que o monitor usa (SHA-256/SHA-1 e bytes aleatórios).
 import { sha256 } from '@noble/hashes/sha2.js';
 import { sha1 } from '@noble/hashes/legacy.js';
 

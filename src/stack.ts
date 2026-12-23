@@ -1,4 +1,3 @@
-// Lê o texto do stack trace dos navegadores (Chrome/Edge, Firefox e Safari) e devolve as linhas em formato comum.
 export interface Frame { fn: string; file: string; line: number | null; col: number | null; inApp: boolean }
 
 const V8 = /^\s*at (?:(?:async )?(?:new )?(.+?) \()?(.+?):(\d+):(\d+)\)?\s*$/;
@@ -19,7 +18,6 @@ export function parseStack(stack: string | undefined | null, appOrigin?: string)
   return frames;
 }
 
-// "https://site.com/assets/app.3f9a1c2b.js?v=2" -> "assets/app.js": tira domínio, query e o hash que muda a cada build.
 export function cleanFile(file: string): string {
   let f = file.replace(/^[a-z-]+:\/\/[^/]+\//i, "").replace(/[?#].*$/, "");
   f = f.replace(/[.-][0-9a-f]{6,}(?=\.(?:m?js|ts|jsx|tsx)$)/i, "").replace(/[.-][A-Za-z0-9_]{8}(?=\.(?:m?js)$)/, "");

@@ -1,4 +1,3 @@
-// Na loja de teste: em vez de mandar os erros pela rede, entrega para o monitor da página de cima.
 (() => {
   const entregar = (corpo) => window.parent.__ingerir?.(typeof corpo === 'string' ? corpo : '', navigator.userAgent);
   navigator.sendBeacon = (url, dados) => { dados.text().then(entregar); return true; };

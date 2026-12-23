@@ -1,5 +1,3 @@
-// Substitui node:sqlite no navegador com o sql.js (o SQLite compilado para WebAssembly),
-// implementando só a parte da API DatabaseSync que o monitor usa.
 import type { Database, SqlValue } from 'sql.js';
 
 let SQL: { Database: new () => Database } | null = null;
@@ -14,7 +12,6 @@ export class DatabaseSync {
     this.db = new SQL.Database();
   }
   exec(sql: string) {
-    // O sql.js roda em memória: o modo WAL não se aplica.
     this.db.exec(sql.replace(/PRAGMA journal_mode=WAL;?/i, ''));
   }
   prepare(sql: string) {

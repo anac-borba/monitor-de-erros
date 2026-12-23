@@ -1,4 +1,3 @@
-// Servidor HTTP: recebe eventos do SDK, serve o painel, o SDK e a página de demonstração.
 import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -33,7 +32,6 @@ export function createApp(mon: Monitor, opt: Options = {}) {
 
   const readBody = (req: IncomingMessage) => new Promise<string>((ok, fail) => {
     let size = 0; const chunks: Buffer[] = [];
-    // Passou do limite: para de guardar, mas continua lendo para conseguir responder 413 ao cliente.
     req.on("data", (c: Buffer) => { size += c.length; if (size <= MAX_BODY) chunks.push(c); });
     req.on("end", () => size > MAX_BODY ? fail(Object.assign(new Error("grande demais"), { status: 413 })) : ok(Buffer.concat(chunks).toString("utf8")));
     req.on("error", fail);
@@ -50,7 +48,6 @@ export function createApp(mon: Monitor, opt: Options = {}) {
     const path = url.pathname;
     if (path === "/healthz") return send(res, 200, { ok: true });
     try {
-      // Ingestão: aberta a qualquer site (CORS), protegida pela chave do projeto e por limite de envios.
       const ing = path.match(/^\/api\/([A-Za-z0-9_-]{6,64})\/events$/);
       if (ing) {
         const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Methods": "POST" };
@@ -74,7 +71,6 @@ export function createApp(mon: Monitor, opt: Options = {}) {
       }
       if (path === "/demo/api/pedido" && opt.demo) return send(res, 500, { error: "falha simulada no servidor" });
 
-      // Painel: exige o token de administração, se houver.
       if (path.startsWith("/api/")) {
         if (!isAdmin(req)) return send(res, 401, { error: "token inválido" });
         if (req.method === "GET" && path === "/api/projects") return send(res, 200, mon.projects());

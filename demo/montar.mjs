@@ -1,5 +1,3 @@
-// Monta a demonstração estática em _site/: o painel de verdade, a loja de teste e o monitor
-// (src/store.ts) compilado para o navegador, com o SQLite em WebAssembly.
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 

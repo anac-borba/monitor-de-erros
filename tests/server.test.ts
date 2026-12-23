@@ -56,7 +56,6 @@ test("não deixa furar o limite por IP trocando o X-Forwarded-For", async () => 
     method: "POST", headers: { "X-Forwarded-For": `10.0.0.${k}` }, body: JSON.stringify({ message: "x" + k }),
   });
   for (let k = 0; k < 10; k++) assert.equal((await enviar(chaves[k < 5 ? 0 : 1]!, k)).status, 202);
-  // Mesmo com outro "IP" no cabeçalho, a conexão é a mesma e o limite de 10 por IP vale.
   assert.equal((await enviar(chaves[2]!, 99)).status, 429);
   s.close();
 });

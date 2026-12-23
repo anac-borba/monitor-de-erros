@@ -1,5 +1,3 @@
-// Demonstração no navegador: o mesmo código do servidor (src/store.ts, que agrupa, limpa e
-// guarda os erros) roda aqui, com o SQLite em WebAssembly. A API HTTP é respondida na página.
 import initSqlJs from 'sql.js';
 import { prepararSqlite } from './sqlite-navegador.ts';
 import { Monitor } from '../src/store.ts';
@@ -38,7 +36,6 @@ window.fetch = async (entrada: RequestInfo | URL, opts: RequestInit = {}) => {
   return json(404, { error: 'não encontrado' });
 };
 
-// A loja de teste (num quadro ao lado) manda os erros para cá, como mandaria para o servidor.
 (window as any).__ingerir = async (corpo: string, ua: string) => {
   const { mon, chave } = await window.__monitor;
   const e = JSON.parse(corpo);

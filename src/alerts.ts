@@ -8,7 +8,6 @@ export function alertText(a: Alert, baseUrl = ""): string {
     (baseUrl ? `\n${baseUrl}/#problema-${a.issueId}` : "");
 }
 
-// Envia para um webhook (Discord, Slack ou qualquer serviço que aceite JSON). Falhas não derrubam a ingestão.
 export function webhookSender(url: string | undefined, baseUrl = "", log = console.error) {
   return (a: Alert) => {
     if (!url) return;

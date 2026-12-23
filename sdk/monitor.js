@@ -24,10 +24,9 @@
   function send(payload) {
     if (!cfg || sent >= MAX_PER_PAGE || Math.random() > cfg.sampleRate) return;
     var key = payload.type + payload.message + (payload.stack || "").slice(0, 300);
-    if (key === lastKey && Date.now() - lastAt < 5000) return; // o mesmo erro em sequência conta uma vez
+    if (key === lastKey && Date.now() - lastAt < 5000) return;
     lastKey = key; lastAt = Date.now(); sent++;
     var body = JSON.stringify(payload);
-    // text/plain evita a requisição de pré-verificação (CORS) e funciona até quando a página está fechando.
     var blob = new Blob([body], { type: "text/plain" });
     if (!(navigator.sendBeacon && navigator.sendBeacon(cfg.endpoint, blob))) {
       fetch(cfg.endpoint, { method: "POST", body: body, keepalive: true, headers: { "Content-Type": "text/plain" } }).catch(function () {});
