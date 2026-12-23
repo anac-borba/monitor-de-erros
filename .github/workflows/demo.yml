@@ -28,7 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node demo/montar.mjs
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Testar a demonstração num navegador
