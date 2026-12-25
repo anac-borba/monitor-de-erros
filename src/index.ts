@@ -21,6 +21,11 @@ for (const item of (process.env.PROJETOS ?? "").split(";").map((s) => s.trim()).
   if (name && key && !mon.projectByKey(key)) mon.createProject(name, origin || undefined, key);
 }
 if (!process.env.ADMIN_TOKEN) console.warn("Atenção: sem ADMIN_TOKEN, o painel fica aberto para quem acessar o endereço.");
+const days = Number(process.env.RETENTION_DAYS ?? 90);
+if (days > 0) {
+  mon.prune(days);
+  setInterval(() => mon.prune(days), 24 * 3_600_000).unref();
+}
 createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo, trustProxy: process.env.TRUST_PROXY === "1" }).listen(port, () => {
   console.log(`Painel: ${base}` + (demo ? `  ·  Página de teste: ${base}/demo` : ""));
 });

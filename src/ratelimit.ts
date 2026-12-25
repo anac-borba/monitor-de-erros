@@ -10,7 +10,12 @@ export class RateLimiter {
     const ok = b.tokens >= 1;
     if (ok) b.tokens -= 1;
     this.buckets.set(key, b);
-    if (this.buckets.size > 10000) this.buckets.clear();
+    if (this.buckets.size > 10000) this.sweep(t);
     return ok;
+  }
+
+  private sweep(t: number) {
+    for (const [key, b] of this.buckets) if (t - b.at > 60000) this.buckets.delete(key);
+    for (const key of this.buckets.keys()) { if (this.buckets.size <= 9000) break; this.buckets.delete(key); }
   }
 }

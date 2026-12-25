@@ -26,6 +26,10 @@ window.fetch = async (entrada: RequestInfo | URL, opts: RequestInit = {}) => {
   const { mon } = await window.__monitor;
   let m: RegExpMatchArray | null;
   if (metodo === 'GET' && caminho === '/api/projects') return json(200, mon.projects());
+  if (metodo === 'POST' && caminho === '/api/projects') {
+    const { name, origin } = JSON.parse(String(opts.body));
+    return String(name).trim() ? json(201, mon.createProject(name, origin || undefined)) : json(400, { error: 'informe o nome do projeto' });
+  }
   if (metodo === 'GET' && (m = caminho.match(/^\/api\/projects\/(\d+)\/issues$/)))
     return json(200, mon.issues(Number(m[1]), u.searchParams.get('status') ?? 'unresolved', u.searchParams.get('q') ?? ''));
   if (metodo === 'GET' && (m = caminho.match(/^\/api\/issues\/(\d+)$/))) { const d = mon.issue(Number(m[1])); return d ? json(200, d) : json(404, { error: 'não encontrado' }); }

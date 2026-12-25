@@ -69,9 +69,7 @@ Real use: `ADMIN_TOKEN=a-secret ALERT_WEBHOOK=https://discord.com/api/webhooks/.
 
 ## Known limits
 
-- Does not read source maps yet, so minified code shows minified names.
-- The spike alert lives in memory and restarts with the server.
-- Projects are created through the API (`POST /api/projects`); the dashboard has no screen for it yet.
+- The source map must arrive before the error: stored events are not translated again.
 - Node's SQLite is still experimental (Node 22.13 or newer).
 
 MIT license.

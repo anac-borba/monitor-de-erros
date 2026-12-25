@@ -1,0 +1,27 @@
+{
+ "release": "1.4.0",
+ "file": "/assets/app.4f2a91c3.js",
+ "stack": "TypeError: Cannot read properties of undefined (reading 'preco')\n    at a (https://loja.exemplo/assets/app.4f2a91c3.js:1:70)\n    at e (https://loja.exemplo/assets/app.4f2a91c3.js:1:119)\n    at Object.i [as aoClicar] (https://loja.exemplo/assets/app.4f2a91c3.js:1:239)",
+ "map": {
+  "version": 3,
+  "sources": [
+   "exemplos/loja/carrinho.ts",
+   "exemplos/loja/app.ts"
+  ],
+  "sourcesContent": [
+   "export interface Item { nome: string; quantidade: number; produto?: { preco: number } }\n\nexport function somaCarrinho(itens: Item[]): number {\n  let total = 0;\n  for (const item of itens) {\n    total += item.produto!.preco * item.quantidade;\n  }\n  return total;\n}\n\nexport function atualizarResumo(itens: Item[]): string {\n  const total = somaCarrinho(itens);\n  return total.toLocaleString(\"pt-BR\", { style: \"currency\", currency: \"BRL\" });\n}\n",
+   "import { atualizarResumo, type Item } from \"./carrinho.ts\";\n\nconst carrinho: Item[] = [{ nome: \"Caneca\", quantidade: 2 }];\n\nexport function aoClicar(): string {\n  return atualizarResumo(carrinho);\n}\n\n(globalThis as unknown as { loja: { aoClicar: typeof aoClicar } }).loja = { aoClicar };\n"
+  ],
+  "mappings": "mBAEO,SAASA,EAAaC,EAAuB,CAClD,IAAIC,EAAQ,EACZ,QAAWC,KAAQF,EACjBC,GAASC,EAAK,QAAS,MAAQA,EAAK,WAEtC,OAAOD,CACT,CAEO,SAASE,EAAgBH,EAAuB,CAErD,OADcD,EAAaC,CAAK,EACnB,eAAe,QAAS,CAAE,MAAO,WAAY,SAAU,KAAM,CAAC,CAC7E,CCXA,IAAMI,EAAmB,CAAC,CAAE,KAAM,SAAU,WAAY,CAAE,CAAC,EAEpD,SAASC,GAAmB,CACjC,OAAOC,EAAgBF,CAAQ,CACjC,CAEC,WAAkE,KAAO,CAAE,SAAAC,CAAS",
+  "names": [
+   "somaCarrinho",
+   "itens",
+   "total",
+   "item",
+   "atualizarResumo",
+   "carrinho",
+   "aoClicar",
+   "atualizarResumo"
+  ]
+ }
+}
