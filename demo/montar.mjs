@@ -13,13 +13,13 @@ cpSync('node_modules/sql.js/dist/sql-wasm-browser.wasm', `${saida}/sql-wasm.wasm
 cpSync('sdk/monitor.js', `${saida}/sdk.js`);
 cpSync('demo/loja-navegador.js', `${saida}/loja-navegador.js`);
 
-const BARRA = `<div id="demo"><span><b>Demonstração</b> · o código do servidor que agrupa e limpa os erros roda no seu navegador, com o SQLite em WebAssembly. Os dados das últimas 24 horas são de exemplo.</span>
+const BARRA = `<div id="demo" role="region" aria-label="Sobre a demonstração"><span><b>Demonstração</b> · o código do servidor que agrupa e limpa os erros roda no seu navegador, com o SQLite em WebAssembly. Os dados das últimas 24 horas são de exemplo.</span>
 <button type="button" id="dLoja">Abrir a loja de teste</button><a href="https://github.com/anac-borba/monitor-de-erros">Código no GitHub</a></div>
 <aside id="loja" hidden><div><b>Loja de teste</b><button type="button" id="dFechar" aria-label="Fechar">×</button></div><iframe src="loja.html" title="Loja de teste"></iframe></aside>
 <style>
 #demo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 20px;background:#FFF4EC;border-bottom:1px solid #F1D8C6;font-size:13px;color:#6B6E73}
-#demo b{color:#D9480F} #demo span{flex:1;min-width:240px} #demo a{color:#D9480F}
-#demo button{background:#D9480F;color:#fff;border:0;border-radius:8px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
+#demo b{color:#BF3F0A} #demo span{flex:1;min-width:240px} #demo a{color:#BF3F0A}
+#demo button{background:#BF3F0A;color:#fff;border:0;border-radius:8px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
 #loja{position:fixed;right:16px;bottom:16px;width:min(420px,calc(100vw - 32px));height:min(560px,calc(100vh - 120px));background:#fff;border:1px solid #E4E4E0;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden;z-index:50}
 #loja[hidden]{display:none} #loja>div{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #EEE;font-size:14px}
 #loja button{border:0;background:none;font-size:20px;cursor:pointer;color:#6B6E73} #loja iframe{flex:1;border:0}
