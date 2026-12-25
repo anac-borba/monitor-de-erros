@@ -1,4 +1,4 @@
-import { webhookSender } from "./alerts.ts";
+import { textSender, webhookSender } from "./alerts.ts";
 import { seed } from "./seed.ts";
 import { createApp } from "./server.ts";
 import { Monitor } from "./store.ts";
@@ -6,7 +6,7 @@ import { Monitor } from "./store.ts";
 const port = Number(process.env.PORT ?? 4000);
 const demo = process.env.DEMO === "1";
 const base = process.env.PUBLIC_URL ?? `http://localhost:${port}`;
-const sendAlert = webhookSender(process.env.ALERT_WEBHOOK, base);
+const sendAlert = webhookSender(process.env.ALERT_WEBHOOK, base, console.error, process.env.ALERT_SECRET);
 let fake: number | null = null;
 const mon = new Monitor(demo ? ":memory:" : process.env.DB_PATH ?? "monitor.db", (a) => { if (fake === null) sendAlert(a); else return; },
   () => fake ?? Date.now(), process.env.SALT);
@@ -26,6 +26,6 @@ if (days > 0) {
   mon.prune(days);
   setInterval(() => mon.prune(days), 24 * 3_600_000).unref();
 }
-createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo, trustProxy: process.env.TRUST_PROXY === "1" }).listen(port, () => {
+createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo, trustProxy: process.env.TRUST_PROXY === "1", onLock: textSender(process.env.ALERT_WEBHOOK, process.env.ALERT_SECRET) }).listen(port, () => {
   console.log(`Painel: ${base}` + (demo ? `  ·  Página de teste: ${base}/demo` : ""));
 });

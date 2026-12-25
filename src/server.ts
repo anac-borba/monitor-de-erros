@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { Acessos } from "./acessos.ts";
 import { RateLimiter } from "./ratelimit.ts";
 import { InputError, type Monitor } from "./store.ts";
 
@@ -26,6 +27,8 @@ export interface Options {
   adminToken?: string; perMinute?: number; demo?: boolean;
   /** Só confie no X-Forwarded-For atrás de um proxy seu; senão qualquer um troca de IP a cada envio e fura o limite. */
   trustProxy?: boolean;
+  /** Recebe o texto do aviso quando alguém erra o token muitas vezes. */
+  onLock?: (text: string) => void;
 }
 
 export function createApp(mon: Monitor, opt: Options = {}) {
@@ -33,6 +36,7 @@ export function createApp(mon: Monitor, opt: Options = {}) {
     (opt.trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0]!.trim() : "") || req.socket.remoteAddress || "";
   const byKey = new RateLimiter(opt.perMinute ?? 120);
   const byIp = new RateLimiter((opt.perMinute ?? 120) * 2);
+  const acessos = new Acessos(mon.db, opt.onLock);
   const static_ = {
     "/": ["public/index.html", "text/html; charset=utf-8"],
     "/sdk.js": ["sdk/monitor.js", "text/javascript; charset=utf-8"],
@@ -88,7 +92,13 @@ export function createApp(mon: Monitor, opt: Options = {}) {
       if (path === "/demo/api/pedido" && opt.demo) return send(res, 500, { error: "falha simulada no servidor" });
 
       if (path.startsWith("/api/")) {
-        if (!isAdmin(req)) return send(res, 401, { error: "token inválido" });
+        if (opt.adminToken) {
+          const ip = clientIp(req), ua = req.headers["user-agent"], espera = acessos.espera(ip);
+          if (espera) return send(res, 429, { error: `muitas tentativas; tente de novo em ${Math.ceil(espera / 60)} min` }, { "Retry-After": String(espera) });
+          if (!isAdmin(req)) { if (req.headers["x-admin-token"]) acessos.recusou(ip, ua); return send(res, 401, { error: "token inválido" }); }
+          if (path === "/api/projects" && req.method === "GET") acessos.entrou(ip, ua);
+        }
+        if (req.method === "GET" && path === "/api/acessos") return send(res, 200, acessos.lista());
         if (req.method === "GET" && path === "/api/projects") return send(res, 200, mon.projects());
         if (req.method === "POST" && path === "/api/projects") {
           const b = parseJson(await readBody(req));

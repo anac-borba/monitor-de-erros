@@ -114,11 +114,19 @@ O SDK também está pronto para o npm em [`sdk-npm/`](sdk-npm), como **monitor-d
 | `TRUST_PROXY` | Use `1` só atrás de um proxy seu (nginx, Cloudflare). Aí o limite por IP lê o `X-Forwarded-For`; sem isso, o cabeçalho é ignorado para ninguém furar o limite |
 | `PROJETOS` | Projetos criados ao iniciar, com chave fixa: `Nome\|https://origem\|chave`, separados por `;` |
 | `ALERT_WEBHOOK` | Endereço do webhook para os avisos |
+| `ALERT_SECRET` | Opcional. Assina cada aviso, para quem recebe conferir que ele veio mesmo deste monitor |
 | `PUBLIC_URL` | Endereço público, usado nos links dos avisos |
 | `DB_PATH` | Arquivo do banco (padrão: `monitor.db`) |
 | `SALT` | Sal do hash dos usuários. Defina um fixo para a contagem de pessoas sobreviver a reinícios |
 
+## Segurança
+
+- **Acessos ao painel:** o botão "Acessos" mostra quem entrou e quem errou o token, com navegador, hora e só o começo do IP. Dez tokens errados bloqueiam o endereço por 15 minutos e mandam um aviso ao webhook.
+- **Avisos assinados:** com `ALERT_SECRET`, cada aviso leva `X-Monitor-Timestamp` e `X-Monitor-Signature`, o HMAC-SHA256 de `hora.corpo`. Quem recebe usa `conferir`, de [`src/assinatura.ts`](src/assinatura.ts), sobre o corpo cru. Avisos com mais de 5 minutos são recusados. O Discord ignora esses cabeçalhos; eles servem para um servidor seu.
+
 ## Limites
+
+- O bloqueio por tentativas vive na memória e recomeça quando o servidor reinicia. Atrás de um proxy que não limpa o `X-Forwarded-For`, dá para trocar de endereço e escapar dele, então a proteção principal é um `ADMIN_TOKEN` longo e sorteado.
 
 - O *source map* precisa chegar antes do erro: eventos já gravados não são traduzidos de novo.
 - O SQLite do Node ainda é experimental (Node 22.13 ou mais novo).
@@ -131,6 +139,8 @@ src/stack.ts     leitura de stack trace dos navegadores
 src/fingerprint.ts  impressão digital e agrupamento
 src/scrub.ts     remoção de dados pessoais
 src/store.ts     banco, regressões e picos
+src/acessos.ts   registro de acessos e bloqueio por tentativas
+src/assinatura.ts  assinatura dos avisos
 src/server.ts    API, ingestão e painel
 public/          painel e loja de demonstração
 tests/           testes

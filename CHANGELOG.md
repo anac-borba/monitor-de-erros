@@ -4,6 +4,7 @@ Todas as versões do projeto, da mais nova para a mais antiga.
 
 ## Próxima versão
 
+- **Segurança:** registro de acessos ao painel, bloqueio de 15 minutos depois de 10 tokens errados, com aviso no webhook, e avisos assinados com HMAC (`ALERT_SECRET`).
 - **Privacidade:** o rastro de cliques não leva mais o que a pessoa digitou num campo.
 - Modo privado no SDK (`private: true`), para sites que prometem não mandar nada do que a pessoa faz: sem cliques, sem identificação e sem os trechos entre aspas da mensagem.
 - Dez projetos novos ligados ao monitor, além do portfólio.

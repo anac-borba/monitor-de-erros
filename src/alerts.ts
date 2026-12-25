@@ -1,3 +1,4 @@
+import { assinar } from "./assinatura.ts";
 import type { Alert } from "./store.ts";
 
 const LABEL = { new: "Erro novo", regression: "Voltou depois de resolvido", spike: "Pico de ocorrências" } as const;
@@ -8,11 +9,17 @@ export function alertText(a: Alert, baseUrl = ""): string {
     (baseUrl ? `\n${baseUrl}/#problema-${a.issueId}` : "");
 }
 
-export function webhookSender(url: string | undefined, baseUrl = "", log = console.error) {
-  return (a: Alert) => {
+/** Envia um texto ao webhook. Com segredo, o corpo vai assinado. */
+export function textSender(url: string | undefined, secret?: string, log = console.error) {
+  return (text: string) => {
     if (!url) return;
-    const text = alertText(a, baseUrl);
-    fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, text, allowed_mentions: { parse: [] } }),
-      signal: AbortSignal.timeout(5000) }).catch((e) => log("Falha ao enviar alerta:", e.message));
+    const body = JSON.stringify({ content: text, text, allowed_mentions: { parse: [] } });
+    fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(secret ? assinar(body, secret) : {}) }, body, signal: AbortSignal.timeout(5000) })
+      .catch((e) => log("Falha ao enviar alerta:", e.message));
   };
+}
+
+export function webhookSender(url: string | undefined, baseUrl = "", log = console.error, secret?: string) {
+  const send = textSender(url, secret, log);
+  return (a: Alert) => send(alertText(a, baseUrl));
 }

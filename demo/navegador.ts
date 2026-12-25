@@ -26,6 +26,14 @@ window.fetch = async (entrada: RequestInfo | URL, opts: RequestInit = {}) => {
   const { mon } = await window.__monitor;
   let m: RegExpMatchArray | null;
   if (metodo === 'GET' && caminho === '/api/projects') return json(200, mon.projects());
+  if (metodo === 'GET' && caminho === '/api/acessos') {
+    const agora = Date.now(), h = 3_600_000;
+    return json(200, [
+      { tipo: 'entrou', rede: '177.12.x.x', navegador: 'Safari 26 · macOS', ultimo: agora, vezes: 3 },
+      { tipo: 'bloqueado', rede: '45.83.x.x', navegador: 'Outro · Linux', ultimo: agora - 7 * h, vezes: 1 },
+      { tipo: 'recusado', rede: '45.83.x.x', navegador: 'Outro · Linux', ultimo: agora - 7 * h, vezes: 10 },
+    ]);
+  }
   if (metodo === 'POST' && caminho === '/api/projects') {
     const { name, origin } = JSON.parse(String(opts.body));
     return String(name).trim() ? json(201, mon.createProject(name, origin || undefined)) : json(400, { error: 'informe o nome do projeto' });
