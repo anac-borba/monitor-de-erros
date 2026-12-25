@@ -21,7 +21,7 @@ Quando um site quebra no navegador de alguém, quem fez o site normalmente nunca
 
 ## No ar, vigiando os meus projetos
 
-O monitor roda no [Render](https://render.com) (plano gratuito, com o [`Dockerfile`](Dockerfile) e o [`render.yaml`](render.yaml)) e recebe os erros de verdade do meu [portfólio](https://anac-borba.github.io) e das páginas públicas de dez projetos: Gerador de LUT, Analisador, Comparador, Previs 3D, Espiral, Corpora, Dozy e as demonstrações da Cora, da Render farm e do KV Raft. A variável `PROJETOS` cria os projetos com chave fixa ao iniciar, e cada erro novo chega na hora pelo webhook do Discord.
+O meu [portfólio](https://anac-borba.github.io) envia os erros para a [versão da AWS](aws/README.md). Os outros projetos usam a versão do servidor, que roda no [Render](https://render.com) (plano gratuito, com o [`Dockerfile`](Dockerfile) e o [`render.yaml`](render.yaml)) e recebe os erros de verdade das páginas públicas de dez projetos: Gerador de LUT, Analisador, Comparador, Previs 3D, Espiral, Corpora, Dozy e as demonstrações da Cora, da Render farm e do KV Raft. A variável `PROJETOS` cria os projetos com chave fixa ao iniciar, e cada erro novo chega na hora pelo webhook do Discord.
 
 Essas dez páginas usam o modo privado do SDK (`private: true`): vai só o tipo do erro, a mensagem sem os trechos entre aspas e o ponto do código. Cliques, identificação do visitante e o resto do endereço ficam no navegador. Cada site leva uma cópia do SDK, gerada por `node scripts/instalar-sdk.mjs <arquivo> <chave>`.
 
@@ -126,7 +126,7 @@ O SDK também está pronto para o npm em [`sdk-npm/`](sdk-npm), como **monitor-d
 
 ## Versão para a AWS
 
-A pasta [`aws/`](aws/README.md) tem uma versão sem servidor fixo, para resolver o maior limite da versão atual: no plano gratuito do Render, o painel esquece os erros quando reinicia. Lá, os eventos passam por uma fila e ficam no DynamoDB. O agrupamento, a limpeza de dados pessoais, o painel e o SDK são os mesmos. Ela foi publicada na minha conta em 25/12/2026 e testada de ponta a ponta com um projeto de teste ([veja as telas](aws/README.md#no-ar)). Os meus sites ainda enviam os erros para a versão do Render.
+A pasta [`aws/`](aws/README.md) tem uma versão sem servidor fixo, para resolver o maior limite da versão atual: no plano gratuito do Render, o painel esquece os erros quando reinicia. Lá, os eventos passam por uma fila e ficam no DynamoDB. O agrupamento, a limpeza de dados pessoais, o painel e o SDK são os mesmos. Ela foi publicada na minha conta em 25/12/2026 e recebe os erros do meu portfólio ([veja as telas](aws/README.md#no-ar)). Os outros projetos continuam na versão do Render.
 
 ## Limites
 

@@ -17,7 +17,7 @@ flowchart LR
 
 ## No ar
 
-Publicada em 25/12/2026, na região de Ohio, com 22 recursos criados pelo `template.yaml`. Um erro de teste passou pelo caminho inteiro e chegou ao painel com o e-mail já apagado:
+Publicada em 25/12/2026, na região de Ohio, com 22 recursos criados pelo `template.yaml`. Recebe os erros do meu [portfólio](https://anac-borba.github.io). Um erro de teste passou pelo caminho inteiro e chegou ao painel com o e-mail já apagado:
 
 ![Painel com um erro de teste; o endereço de e-mail aparece como [e-mail]](../docs/aws/painel.png)
 
