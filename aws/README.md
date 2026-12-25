@@ -42,7 +42,7 @@ O índice `por-situacao` lista os problemas de um projeto por situação, do mai
 
 ## Publicar
 
-No CloudShell da AWS, na região `us-east-1`:
+No CloudShell da AWS, na região do seu projeto:
 
 ```bash
 git clone --depth 1 https://github.com/anac-borba/monitor-de-erros.git
@@ -68,7 +68,7 @@ Opcionais, também no Parameter Store: `/monitor-de-erros/webhook` (Discord ou S
 aws cloudformation deploy --stack-name monitor-de-erros-github --template-file github.yaml --capabilities CAPABILITY_NAMED_IAM
 ```
 
-Copie a saída `Papel` para a variável `AWS_PAPEL` do repositório e rode o workflow **Publicar na AWS**. Mudanças no `template.yaml` continuam sendo publicadas com `sam deploy`.
+Copie a saída `Papel` para a variável `AWS_PAPEL` do repositório, coloque a região em `AWS_REGIAO` e rode o workflow **Publicar na AWS**. Mudanças no `template.yaml` continuam sendo publicadas com `sam deploy`.
 
 ## Testes
 
