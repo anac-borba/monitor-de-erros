@@ -4,6 +4,9 @@ Todas as versões do projeto, da mais nova para a mais antiga.
 
 ## Próxima versão
 
+- **Privacidade:** o rastro de cliques não leva mais o que a pessoa digitou num campo.
+- Modo privado no SDK (`private: true`), para sites que prometem não mandar nada do que a pessoa faz: sem cliques, sem identificação e sem os trechos entre aspas da mensagem.
+- Dez projetos novos ligados ao monitor, além do portfólio.
 - **Segurança:** um endereço malformado (`GET //`) derrubava o servidor inteiro. Agora recebe 404, e um teste manda oito variações.
 - **Segurança:** uma mensagem de erro com `@everyone` não marca mais ninguém no Discord, e o painel só executa os próprios scripts (Content-Security-Policy por hash).
 - *Source maps*: o erro em código minificado mostra arquivo, função, linha e trecho originais. `scripts/enviar-mapas.mjs` envia a pasta do build.

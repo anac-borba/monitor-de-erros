@@ -19,9 +19,11 @@ Um monitor de erros para sites e apps web, na linha do Sentry. Uma biblioteca pe
 Quando um site quebra no navegador de alguém, quem fez o site normalmente nunca fica sabendo. O erro aparece no console da pessoa e some. Os meus próprios projetos tinham esse problema: eu só descobria um erro quando acontecia comigo.
 
 
-## No ar, vigiando o meu portfólio
+## No ar, vigiando os meus projetos
 
-O monitor roda no [Render](https://render.com) (plano gratuito, com o [`Dockerfile`](Dockerfile) e o [`render.yaml`](render.yaml)) e recebe os erros de verdade do meu [portfólio](https://anac-borba.github.io) e das demonstrações publicadas nele. A variável `PROJETOS` cria o projeto com chave fixa ao iniciar, e cada erro novo chega na hora pelo webhook do Discord.
+O monitor roda no [Render](https://render.com) (plano gratuito, com o [`Dockerfile`](Dockerfile) e o [`render.yaml`](render.yaml)) e recebe os erros de verdade do meu [portfólio](https://anac-borba.github.io) e das páginas públicas de dez projetos: Gerador de LUT, Analisador, Comparador, Previs 3D, Espiral, Corpora, Dozy e as demonstrações da Cora, da Render farm e do KV Raft. A variável `PROJETOS` cria os projetos com chave fixa ao iniciar, e cada erro novo chega na hora pelo webhook do Discord.
+
+Essas dez páginas usam o modo privado do SDK (`private: true`): vai só o tipo do erro, a mensagem sem os trechos entre aspas e o ponto do código. Cliques, identificação do visitante e o resto do endereço ficam no navegador. Cada site leva uma cópia do SDK, gerada por `node scripts/instalar-sdk.mjs <arquivo> <chave>`.
 
 No plano gratuito o serviço dorme depois de 15 minutos parado e o disco é apagado quando ele reinicia, então o painel guarda só o que chegou desde a última vez que acordou. Os avisos no Discord ficam.
 

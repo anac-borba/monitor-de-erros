@@ -12,6 +12,6 @@ services:
       - key: PUBLIC_URL
         value: https://monitor-de-erros.onrender.com
       - key: PROJETOS
-        value: "Portfólio|https://anac-borba.github.io|portfolio-anac-borba"
+        value: "Portfólio|https://anac-borba.github.io|portfolio-anac-borba;Gerador de LUT|https://anac-borba.github.io|gerador-de-lut;Analisador de fotografia|https://anac-borba.github.io|analisador-de-fotografia;Comparador de continuidade|https://anac-borba.github.io|comparador-de-continuidade;Previs 3D|https://anac-borba.github.io|previs-3d;Espiral|https://anac-borba.github.io|espiral;Corpora|https://anac-borba.github.io|corpora;Dozy|https://anac-borba.github.io|dozy-web;Cora (demonstração)|https://anac-borba.github.io|cora-demo;Render farm (demonstração)|https://anac-borba.github.io|render-farm-demo;KV Raft (demonstração)|https://anac-borba.github.io|kv-raft-demo"
       - key: ALERT_WEBHOOK
         sync: false

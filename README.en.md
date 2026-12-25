@@ -18,7 +18,7 @@ When a site breaks in someone's browser, its author usually never finds out. The
 
 ## Live, watching my portfolio
 
-The monitor runs on [Render](https://render.com) (free plan, using the [`Dockerfile`](Dockerfile) and [`render.yaml`](render.yaml)) and receives real errors from my [portfolio](https://anac-borba.github.io) and the demos published there. The `PROJETOS` variable creates the project with a fixed key at startup, and each new error arrives right away through the Discord webhook.
+The monitor runs on [Render](https://render.com) (free plan, using the [`Dockerfile`](Dockerfile) and [`render.yaml`](render.yaml)) and receives real errors from my [portfolio](https://anac-borba.github.io) and from the public pages of ten projects, which use the SDK's private mode (`private: true`: error type, message without quoted text and code location only). The `PROJETOS` variable creates the project with a fixed key at startup, and each new error arrives right away through the Discord webhook.
 
 On the free plan the service sleeps after 15 idle minutes and its disk is wiped on restart, so the dashboard only keeps what arrived since it last woke up. The Discord alerts stay.
 

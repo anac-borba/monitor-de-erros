@@ -1,6 +1,6 @@
 {
   "name": "monitor-de-erros-sdk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Browser SDK for monitor-de-erros: captures uncaught errors, rejected promises and breadcrumbs, and sends them to your self-hosted error monitor.",
   "keywords": ["error-monitoring", "error-tracking", "sentry-alternative", "browser", "self-hosted"],
   "license": "MIT",

@@ -2,6 +2,7 @@
  * SDK do monitor de erros. Inclua no seu site:
  *   <script src="https://SEU-MONITOR/sdk.js"></script>
  *   <script>Monitor.init({ endpoint: "https://SEU-MONITOR/api/CHAVE/events", release: "1.0.0" })</script>
+ * Com private: true, vai só o tipo do erro, a mensagem sem os trechos entre aspas e o ponto do código.
  * Captura erros não tratados, promessas rejeitadas e o que você enviar com Monitor.capture(erro).
  */
 (function (global) {
@@ -13,7 +14,9 @@
     if (crumbs.length > 20) crumbs.shift();
   }
 
-  function userId() {
+  function visitor() {
+    if (cfg && cfg.private) return undefined;
+    if (cfg && cfg.user) return cfg.user;
     try {
       var id = localStorage.getItem("monitor_uid");
       if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("monitor_uid", id); }
@@ -21,7 +24,20 @@
     } catch (e) { return undefined; }
   }
 
+  function cleanMessage(text) {
+    var line = String(text).split("\n")[0], kept = line.match(/\((?:reading|setting) '[\w$]{1,40}'\)/);
+    if (kept) line = line.replace(kept[0], "\u0000");
+    line = line.replace(/https?:\/\/\S+/g, "[url]").replace(/"[^]*"/g, "[…]").replace(/“[^]*”/g, "[…]").replace(/`[^]*`/g, "[…]").replace(/'[^]*'/g, "[…]");
+    return (kept ? line.replace("\u0000", kept[0]) : line).slice(0, 200);
+  }
+
+  function onlyTechnical(p) {
+    return { type: p.type, message: cleanMessage(p.message), url: location.origin + location.pathname, release: p.release,
+      stack: String(p.stack || "").split("\n").filter(function (l) { return /^\s*at .*:\d+:\d+\)?$|^[^\s"']*@\S+:\d+:\d+$/.test(l); }).join("\n") };
+  }
+
   function send(payload) {
+    if (cfg && cfg.private) payload = onlyTechnical(payload);
     if (!cfg || sent >= MAX_PER_PAGE || Math.random() > cfg.sampleRate) return;
     var key = payload.type + payload.message + (payload.stack || "").slice(0, 300);
     if (key === lastKey && Date.now() - lastAt < 5000) return;
@@ -34,9 +50,9 @@
   }
 
   function capture(err, tags) {
-    var e = err instanceof Error ? err : new Error(typeof err === "string" ? err : safe(err));
+    var e = err instanceof Error ? err : new Error(cfg && cfg.private ? "valor que não é um erro (" + typeof err + ")" : typeof err === "string" ? err : safe(err));
     send({ type: e.name || "Error", message: String(e.message || e), stack: e.stack || "", url: location.href,
-      release: cfg && cfg.release, user: cfg && cfg.user || userId(), breadcrumbs: crumbs.slice(), tags: tags || {} });
+      release: cfg && cfg.release, user: visitor(), breadcrumbs: crumbs.slice(), tags: tags || {} });
   }
 
   function safe(v) { try { return JSON.stringify(v); } catch (e) { return String(v); } }
@@ -44,23 +60,26 @@
   function describe(el) {
     if (!el || !el.tagName) return "";
     var s = el.tagName.toLowerCase() + (el.id ? "#" + el.id : "");
-    var text = (el.innerText || el.value || el.getAttribute("aria-label") || "").trim().slice(0, 40);
+    var button = /^(button|submit|reset)$/.test(el.type || "");
+    var text = (el.innerText || button && el.value || el.getAttribute("aria-label") || "").trim().slice(0, 40);
     return s + (text ? " “" + text + "”" : "");
   }
 
   function init(options) {
     if (cfg) return;
-    cfg = { endpoint: options.endpoint, release: options.release, user: options.user, sampleRate: options.sampleRate == null ? 1 : options.sampleRate };
+    cfg = { endpoint: options.endpoint, release: options.release, user: options.user, sampleRate: options.sampleRate == null ? 1 : options.sampleRate, private: options.private === true };
     global.addEventListener("error", function (ev) {
       if (ev.error) capture(ev.error);
       else if (ev.message) send({ type: "Error", message: ev.message, stack: ev.filename ? "at (" + ev.filename + ":" + ev.lineno + ":" + ev.colno + ")" : "",
-        url: location.href, release: cfg.release, user: cfg.user || userId(), breadcrumbs: crumbs.slice() });
+        url: location.href, release: cfg.release, user: visitor(), breadcrumbs: crumbs.slice() });
     });
     global.addEventListener("unhandledrejection", function (ev) {
       var r = ev.reason;
       if (r instanceof Error) { var e = new Error(r.message); e.name = "UnhandledRejection"; e.stack = r.stack; capture(e); }
+      else if (cfg.private) capture(r);
       else capture(Object.assign(new Error(typeof r === "string" ? r : safe(r)), { name: "UnhandledRejection" }));
     });
+    if (cfg.private) return;
     document.addEventListener("click", function (ev) { var t = ev.target && ev.target.closest && ev.target.closest("button,a,[role=button],input"); if (t) crumb("clique", describe(t)); }, true);
     var push = history.pushState;
     history.pushState = function () { var r = push.apply(this, arguments); crumb("navegação", location.pathname); return r; };

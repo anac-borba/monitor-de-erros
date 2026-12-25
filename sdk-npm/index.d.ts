@@ -5,6 +5,8 @@ export interface InitOptions {
   release?: string;
   /** An id for the current user (no personal data). */
   user?: string;
+  /** Send only the error type, the message without quoted text and the code location: no breadcrumbs, visitor id, query or hash. Default false. */
+  private?: boolean;
   /** Fraction of errors to send, 0..1. Default 1. */
   sampleRate?: number;
 }

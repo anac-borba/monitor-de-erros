@@ -16,6 +16,8 @@ try { riskyThing(); } catch (e) { capture(e); }
 
 Without a bundler, load it with a script tag from your monitor: `<script src="https://YOUR-MONITOR/sdk.js"></script>`, then `Monitor.init({...})`.
 
+If your site promises that nothing people type leaves the browser, add `private: true`. Only the error type, the message without quoted text and the code location are sent: no breadcrumbs, no visitor id, no query string or hash.
+
 It sends at most 30 errors per page, counts the same error repeated within 5 seconds once, and uses `sendBeacon` so reports survive page unloads. About 2 kB gzipped, no dependencies.
 
 MIT · Ana Clara Alcântara
