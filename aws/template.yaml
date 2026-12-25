@@ -1,0 +1,221 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Monitor de erros na AWS, com API Gateway, SQS, Lambda e DynamoDB
+
+Parameters:
+  Email:
+    Type: String
+    Description: Recebe os alarmes do CloudWatch
+    AllowedPattern: "[^@\\s]+@[^@\\s]+\\.[^@\\s]+"
+  Projetos:
+    Type: String
+    Default: ""
+    Description: "Projetos com chave fixa, no formato Nome|https://origem|chave, separados por ponto e virgula"
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Architectures: [arm64]
+    Handler: index.handler
+    MemorySize: 256
+    LoggingConfig:
+      LogFormat: JSON
+    Environment:
+      Variables:
+        TABELA: !Ref Tabela
+        PROJETOS: !Ref Projetos
+
+Resources:
+  Tabela:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: monitor-de-erros
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gpk, AttributeType: S }
+        - { AttributeName: gsk, AttributeType: N }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: por-situacao
+          KeySchema:
+            - { AttributeName: gpk, KeyType: HASH }
+            - { AttributeName: gsk, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      TimeToLiveSpecification: { AttributeName: expira, Enabled: true }
+      SSESpecification: { SSEEnabled: false }
+
+  Fila:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: monitor-de-erros.fifo
+      FifoQueue: true
+      VisibilityTimeout: 180
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Falhas.Arn
+        maxReceiveCount: 5
+
+  Falhas:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: monitor-de-erros-falhas.fifo
+      FifoQueue: true
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: monitor-de-erros
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 40
+
+  RegistrosReceber:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /aws/lambda/monitor-de-erros-receber, RetentionInDays: 14 }
+  RegistrosProcessar:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /aws/lambda/monitor-de-erros-processar, RetentionInDays: 14 }
+  RegistrosPainel:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /aws/lambda/monitor-de-erros-painel, RetentionInDays: 14 }
+
+  Receber:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: monitor-de-erros-receber
+      CodeUri: dist/receber/
+      Timeout: 10
+      LoggingConfig: { LogGroup: !Ref RegistrosReceber }
+      Environment:
+        Variables: { FILA: !Ref Fila }
+      Policies:
+        - Statement:
+            - { Effect: Allow, Action: "dynamodb:GetItem", Resource: !GetAtt Tabela.Arn }
+            - { Effect: Allow, Action: "sqs:SendMessage", Resource: !GetAtt Fila.Arn }
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/monitor-de-erros/sal
+      Events:
+        Evento:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: "/api/{chave}/events" }
+        Previa:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: OPTIONS, Path: "/api/{chave}/events" }
+
+  Processar:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: monitor-de-erros-processar
+      CodeUri: dist/processar/
+      Timeout: 30
+      LoggingConfig: { LogGroup: !Ref RegistrosProcessar }
+      Environment:
+        Variables: { ENDERECO: !Sub "https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}" }
+      Policies:
+        - Statement:
+            - { Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource: !GetAtt Tabela.Arn }
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/monitor-de-erros/webhook
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/monitor-de-erros/segredo-avisos
+      Events:
+        Fila:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt Fila.Arn
+            BatchSize: 5
+            ScalingConfig: { MaximumConcurrency: 2 }
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  Painel:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: monitor-de-erros-painel
+      CodeUri: dist/painel/
+      Timeout: 15
+      LoggingConfig: { LogGroup: !Ref RegistrosPainel }
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
+              Resource: [!GetAtt Tabela.Arn, !Sub "${Tabela.Arn}/index/por-situacao"]
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/monitor-de-erros/token
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/monitor-de-erros/webhook
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/monitor-de-erros/segredo-avisos
+      Events:
+        Tudo:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api }
+
+  Alarmes:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: monitor-de-erros-alarmes
+      Subscription: [{ Protocol: email, Endpoint: !Ref Email }]
+
+  AlarmeFalhas:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: monitor-de-erros-eventos-perdidos
+      AlarmDescription: Eventos que falharam cinco vezes e foram para a fila de falhas
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt Falhas.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarmes]
+
+  AlarmeAtraso:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: monitor-de-erros-fila-atrasada
+      AlarmDescription: Eventos esperando na fila ha mais de dez minutos
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions: [{ Name: QueueName, Value: !GetAtt Fila.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 600
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarmes]
+
+  AlarmeReceber:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: monitor-de-erros-entrada-com-erro
+      AlarmDescription: A funcao que recebe os eventos esta falhando
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref Receber }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarmes]
+
+Outputs:
+  Endereco:
+    Description: Endereco do painel e do SDK
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}"

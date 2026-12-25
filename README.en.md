@@ -73,3 +73,7 @@ Real use: `ADMIN_TOKEN=a-secret ALERT_WEBHOOK=https://discord.com/api/webhooks/.
 - Node's SQLite is still experimental (Node 22.13 or newer).
 
 MIT license.
+
+## AWS version
+
+[`aws/`](aws/README.md) (Portuguese) has a serverless version with API Gateway, SQS, Lambda and DynamoDB, reusing the same grouping, scrubbing, panel and SDK. Its tests run against a simulated AWS; it is not in use yet.

@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { after, before, test } from "node:test";
+import { CreateTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { CreateQueueCommand, DeleteMessageCommand, ReceiveMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
+import { PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
+
+const PORTA = 5599;
+Object.assign(process.env, { AWS_ENDPOINT_URL: `http://127.0.0.1:${PORTA}`, AWS_REGION: "us-east-1", AWS_ACCESS_KEY_ID: "teste", AWS_SECRET_ACCESS_KEY: "teste",
+  TABELA: "monitor-de-erros", PROJETOS: "Loja|https://loja.exemplo|chave-da-loja", ENDERECO: "https://monitor.exemplo" });
+
+const avisos = [];
+const discord = createServer((req, res) => { let s = ""; req.on("data", (c) => (s += c)).on("end", () => { avisos.push({ texto: JSON.parse(s).text, assinatura: req.headers["x-monitor-signature"] }); res.end(); }); });
+let moto, sqs, receber, processar, painel;
+
+before(async () => {
+  moto = spawn("moto_server", ["-H", "127.0.0.1", "-p", String(PORTA)], { stdio: "ignore" });
+  for (let i = 0; ; i++) {
+    try { await fetch(`http://127.0.0.1:${PORTA}/moto-api/`); break; } catch { if (i > 80) throw new Error("moto não subiu"); await new Promise((r) => setTimeout(r, 250)); }
+  }
+  await new Promise((r) => discord.listen(0, "127.0.0.1", r));
+  await new DynamoDBClient({}).send(new CreateTableCommand({ TableName: "monitor-de-erros", BillingMode: "PAY_PER_REQUEST",
+    AttributeDefinitions: [["pk", "S"], ["sk", "S"], ["gpk", "S"], ["gsk", "N"]].map(([AttributeName, AttributeType]) => ({ AttributeName, AttributeType })),
+    KeySchema: [{ AttributeName: "pk", KeyType: "HASH" }, { AttributeName: "sk", KeyType: "RANGE" }],
+    GlobalSecondaryIndexes: [{ IndexName: "por-situacao", Projection: { ProjectionType: "ALL" }, KeySchema: [{ AttributeName: "gpk", KeyType: "HASH" }, { AttributeName: "gsk", KeyType: "RANGE" }] }] }));
+  sqs = new SQSClient({});
+  process.env.FILA = (await sqs.send(new CreateQueueCommand({ QueueName: "monitor.fifo", Attributes: { FifoQueue: "true" } }))).QueueUrl;
+  const ssm = new SSMClient({});
+  for (const [n, v] of Object.entries({ sal: "sal-de-teste", token: "segredo-do-painel", webhook: `http://127.0.0.1:${discord.address().port}`, "segredo-avisos": "assina" }))
+    await ssm.send(new PutParameterCommand({ Name: `/monitor-de-erros/${n}`, Value: v, Type: "SecureString" }));
+  receber = (await import("../dist/receber/index.mjs")).handler;
+  processar = (await import("../dist/processar/index.mjs")).handler;
+  painel = (await import("../dist/painel/index.mjs")).handler;
+});
+after(() => { moto.kill(); discord.close(); });
+
+const pedido = (method, url, { corpo, ip = "10.0.0.1", headers = {} } = {}) => {
+  const [rawPath, rawQueryString = ""] = url.split("?");
+  return { rawPath, rawQueryString, headers, body: corpo && JSON.stringify(corpo), requestContext: { http: { method, sourceIp: ip } } };
+};
+const enviar = (corpo, opcoes) => receber(pedido("POST", "/api/chave-da-loja/events", { corpo, ...opcoes }));
+const admin = async (method, url, corpo) => { const r = await painel(pedido(method, url, { corpo, headers: { "x-admin-token": "segredo-do-painel" } })); return { status: r.statusCode, corpo: JSON.parse(r.body) }; };
+async function esvaziar(repetir = false) {
+  for (;;) {
+    const { Messages = [] } = await sqs.send(new ReceiveMessageCommand({ QueueUrl: process.env.FILA, MaxNumberOfMessages: 10 }));
+    if (!Messages.length) return;
+    const lote = { Records: Messages.map((m) => ({ messageId: m.MessageId, body: m.Body })) };
+    assert.deepEqual(await processar(lote), { batchItemFailures: [] });
+    if (repetir) await processar(lote);
+    for (const m of Messages) await sqs.send(new DeleteMessageCommand({ QueueUrl: process.env.FILA, ReceiptHandle: m.ReceiptHandle }));
+  }
+}
+const erro = (extra = {}) => ({ type: "TypeError", message: "x de maria@exemplo.com é nulo", stack: "TypeError: x\n    at pagar (https://loja.exemplo/app.js:10:5)", release: "1.0.0", user: "maria", ...extra });
+const problemas = async (status = "unresolved") => { const id = (await admin("GET", "/api/projects")).corpo[0].id; return (await admin("GET", `/api/projects/${id}/issues?status=${status}`)).corpo; };
+
+test("recebe, agrupa, conta pessoas, apaga dados pessoais e avisa uma vez", async () => {
+  const r = await enviar(erro());
+  assert.equal(r.statusCode, 202);
+  await enviar(erro({ user: "joão" }));
+  await enviar(erro());
+  await esvaziar();
+  const [p, ...resto] = await problemas();
+  assert.equal(resto.length, 0);
+  assert.deepEqual([p.id, p.count, p.users, p.hours.at(-1)], [JSON.parse(r.body).id, 3, 2, 3]);
+  assert.match(p.message, /\[e-mail\]/);
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0].texto, /Erro novo.*Loja/);
+  assert.match(avisos[0].texto, new RegExp(`https://monitor.exemplo/#problema-${p.id}`));
+  assert.match(avisos[0].assinatura, /^sha256=/);
+  const { corpo } = await admin("GET", `/api/issues/${p.id}`);
+  assert.equal(corpo.events.length, 3);
+  assert.equal(corpo.events[0].frames[0].fn, "pagar");
+  assert.doesNotMatch(JSON.stringify(corpo), /maria/);
+});
+
+test("mensagem entregue duas vezes conta uma vez só", async () => {
+  await enviar(erro({ type: "Repetido" }));
+  await esvaziar(true);
+  assert.equal((await problemas()).find((p) => p.type === "Repetido").count, 1);
+});
+
+test("erro resolvido só volta numa versão diferente", async () => {
+  const { id } = (await problemas()).find((p) => p.type === "TypeError");
+  assert.equal((await admin("POST", `/api/issues/${id}/resolve`)).status, 200);
+  await enviar(erro());
+  await esvaziar();
+  assert.equal((await problemas("resolved"))[0].id, id);
+  avisos.length = 0;
+  await enviar(erro({ release: "1.1.0" }));
+  await esvaziar();
+  assert.equal((await problemas()).find((p) => p.id === id).regressed, true);
+  assert.match(avisos[0].texto, /Voltou/);
+});
+
+test("guarda os últimos 100 eventos, com a contagem certa, e avisa o pico uma vez", async () => {
+  avisos.length = 0;
+  for (let i = 0; i < 110; i++) await enviar(erro({ type: "Pico", release: `v${i}`, user: undefined }), { ip: `10.1.0.${i}` });
+  await esvaziar();
+  const p = (await problemas()).find((x) => x.type === "Pico");
+  const { corpo } = await admin("GET", `/api/issues/${p.id}`);
+  assert.equal(p.count, 110);
+  assert.equal(corpo.events[0].release, "v109");
+  assert.equal(corpo.browsers[0].n, 100);
+  assert.equal(avisos.filter((a) => /Pico de ocorrências/.test(a.texto)).length, 1);
+});
+
+test("falha no meio do lote devolve o resto para a fila, na ordem", async () => {
+  const r = await processar({ Records: [{ messageId: "a", body: "{" }, { messageId: "b", body: "{}" }] });
+  assert.deepEqual(r.batchItemFailures.map((x) => x.itemIdentifier), ["a", "b"]);
+});
+
+test("recusa entrada inválida e responde à verificação do navegador", async () => {
+  assert.equal((await receber(pedido("OPTIONS", "/api/chave-da-loja/events"))).statusCode, 204);
+  assert.equal((await receber(pedido("POST", "/api/nao-existe/events", { corpo: erro(), ip: "10.2.0.1" }))).statusCode, 404);
+  assert.equal((await enviar({ stack: "x" }, { ip: "10.2.0.2" })).statusCode, 400);
+});
+
+test("limita os envios por projeto", async () => {
+  let r;
+  for (let i = 0; i < 130; i++) r = await enviar({ stack: "x" }, { ip: `10.3.0.${i}` });
+  assert.equal(r.statusCode, 429);
+});
+
+test("painel: página com CSP, projeto novo, token e bloqueio por tentativas", async () => {
+  const pagina = await painel(pedido("GET", "/"));
+  assert.match(pagina.headers["Content-Security-Policy"], /script-src 'sha256-/);
+  assert.match((await painel(pedido("GET", "/sdk.js"))).body, /Monitor/);
+  const novo = await admin("POST", "/api/projects", { name: "Blog", origin: "https://blog.exemplo" });
+  assert.equal(novo.status, 201);
+  assert.equal((await receber(pedido("POST", `/api/${novo.corpo.key}/events`, { corpo: erro(), ip: "10.4.0.1" }))).statusCode, 202);
+  assert.equal((await admin("POST", "/api/projects", { name: "x", origin: "javascript:1" })).status, 400);
+  assert.equal((await painel(pedido("GET", "/api/projects"))).statusCode, 401);
+  const errar = () => painel(pedido("GET", "/api/projects", { ip: "10.9.9.9", headers: { "x-admin-token": "errado" } }));
+  for (let i = 0; i < 10; i++) assert.equal((await errar()).statusCode, 401);
+  assert.equal((await errar()).statusCode, 429);
+  assert.ok(avisos.some((a) => /Tentativa de entrar/.test(a.texto)));
+  const acessos = (await admin("GET", "/api/acessos")).corpo;
+  assert.ok(acessos.some((a) => a.tipo === "bloqueado" && a.rede === "10.9.x.x"));
+  assert.doesNotMatch(JSON.stringify(acessos), /10\.9\.9\.9/);
+});

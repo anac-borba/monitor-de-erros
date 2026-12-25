@@ -3,5 +3,5 @@
     "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext", "types": ["node"],
     "strict": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true, "allowImportingTsExtensions": true, "noEmit": true
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "aws/src"]
 }

@@ -4,3 +4,6 @@ node_modules/
 .DS_Store
 _site/
 __pycache__/
+aws/dist/
+.aws-sam/
+samconfig.toml

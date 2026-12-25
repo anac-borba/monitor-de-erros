@@ -1,0 +1,37 @@
+name: Publicar na AWS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws
+
+jobs:
+  publicar:
+    if: vars.AWS_PAPEL != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: aws
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: pip install 'moto[server,dynamodb,sqs,ssm]'
+      - run: npm run aws:testar
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_PAPEL }}
+          aws-region: us-east-1
+      - name: Atualizar o código das funções
+        run: |
+          for nome in receber processar painel; do
+            (cd "aws/dist/$nome" && zip -q "../$nome.zip" index.mjs)
+            aws lambda update-function-code --function-name "monitor-de-erros-$nome" --zip-file "fileb://aws/dist/$nome.zip" --query LastUpdateStatus --output text
+            aws lambda wait function-updated-v2 --function-name "monitor-de-erros-$nome"
+          done

@@ -36,3 +36,16 @@ jobs:
           curl -fs localhost:4000/healthz || { docker logs monitor; exit 1; }
           curl -fs -X POST localhost:4000/api/chave-teste/events -d '{"message":"ok","stack":""}'
           curl -fs -H 'x-admin-token: x' localhost:4000/api/projects | grep -q chave-teste
+
+  aws:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: pip install 'moto[server,dynamodb,sqs,ssm]' cfn-lint
+      - run: cfn-lint aws/template.yaml aws/github.yaml
+      - run: npm run aws:testar

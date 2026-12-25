@@ -11,10 +11,10 @@ export function alertText(a: Alert, baseUrl = ""): string {
 
 /** Envia um texto ao webhook. Com segredo, o corpo vai assinado. */
 export function textSender(url: string | undefined, secret?: string, log = console.error) {
-  return (text: string) => {
+  return async (text: string) => {
     if (!url) return;
     const body = JSON.stringify({ content: text, text, allowed_mentions: { parse: [] } });
-    fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(secret ? assinar(body, secret) : {}) }, body, signal: AbortSignal.timeout(5000) })
+    await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...(secret ? assinar(body, secret) : {}) }, body, signal: AbortSignal.timeout(5000) })
       .catch((e) => log("Falha ao enviar alerta:", e.message));
   };
 }

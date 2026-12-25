@@ -1,0 +1,88 @@
+# Monitor de erros na AWS
+
+A mesma API, o mesmo painel e o mesmo SDK, sem servidor fixo.
+
+```mermaid
+flowchart LR
+  site["Site com o SDK"] --> api["API Gateway"]
+  api --> receber["Lambda receber<br/>limpa os dados pessoais"]
+  receber --> fila["SQS<br/>em ordem por problema"]
+  fila --> processar["Lambda processar<br/>agrupa e avisa"]
+  fila -- "falhou 5 vezes" --> falhas["Fila de falhas"]
+  processar --> db[("DynamoDB")]
+  processar --> discord["Discord"]
+  api --> painel["Lambda painel"] --> db
+  falhas --> alarme["Alarme por e-mail"]
+```
+
+## Decisões
+
+| Decisão | Motivo | Custo |
+|---|---|---|
+| Fila entre receber e gravar | Um pico não derruba o banco, e uma falha é tentada de novo | O erro leva alguns instantes para aparecer no painel |
+| Dados pessoais apagados antes da fila | Nada sensível fica guardado, nem de passagem | A função que recebe faz mais trabalho |
+| Fila FIFO, com um grupo por problema | Eventos do mesmo erro são processados em ordem, então a contagem e a regressão não se atropelam | Muitos eventos do mesmo erro são processados um lote por vez |
+| Gravação em transação, com o id da mensagem | O SQS pode entregar a mesma mensagem duas vezes; ela conta uma vez só | Cada evento custa mais escritas |
+| Uma tabela só no DynamoDB | Cada tela do painel lê com poucas consultas | O desenho das chaves precisa ser pensado antes |
+| 100 vagas de evento por problema, reaproveitadas | O banco não cresce sem limite, e nada precisa ser apagado à parte | Só os 100 últimos eventos têm detalhes |
+| Segredos no Parameter Store | Não ficam no código nem no modelo da AWS | Uma leitura a mais quando a função acorda |
+
+### Chaves da tabela
+
+| Item | `pk` | `sk` |
+|---|---|---|
+| Problema | `I#problema` | `META` |
+| Evento | `I#problema` | `E#vaga` |
+| Pessoa afetada | `I#problema` | `U#hash` |
+| Ocorrências por hora | `H#projeto` | `hora#problema` |
+| Mensagem já processada | `M#mensagem` | `M` |
+| Projeto criado no painel | `PROJETOS` | chave |
+
+O índice `por-situacao` lista os problemas de um projeto por situação, do mais recente ao mais antigo.
+
+## Publicar
+
+No CloudShell da AWS, na região `us-east-1`:
+
+```bash
+git clone --depth 1 https://github.com/anac-borba/monitor-de-erros.git
+cd monitor-de-erros
+npm ci
+npm run aws:montar
+
+aws ssm put-parameter --type SecureString --name /monitor-de-erros/sal --value "$(openssl rand -hex 16)"
+aws ssm put-parameter --type SecureString --name /monitor-de-erros/token --value "$(openssl rand -hex 24)"
+
+cd aws
+sam deploy --stack-name monitor-de-erros --resolve-s3 --capabilities CAPABILITY_IAM \
+  --parameter-overrides Email=SEU@EMAIL 'Projetos=Teste|https://anac-borba.github.io|teste-na-aws'
+```
+
+Opcionais, também no Parameter Store: `/monitor-de-erros/webhook` (Discord ou Slack) e `/monitor-de-erros/segredo-avisos` (assinatura dos avisos).
+
+### Atualizar pelo GitHub, sem guardar chave da AWS
+
+`github.yaml` cria um papel que só o ambiente `aws` deste repositório pode assumir, e que só troca o código das três funções:
+
+```bash
+aws cloudformation deploy --stack-name monitor-de-erros-github --template-file github.yaml --capabilities CAPABILITY_NAMED_IAM
+```
+
+Copie a saída `Papel` para a variável `AWS_PAPEL` do repositório e rode o workflow **Publicar na AWS**. Mudanças no `template.yaml` continuam sendo publicadas com `sam deploy`.
+
+## Testes
+
+```bash
+pip install 'moto[server,dynamodb,sqs,ssm]'
+npm run aws:testar
+```
+
+Oito testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, mensagem repetida, regressão, pico, limites e painel.
+
+## Limites
+
+- Ainda não recebe *source maps*: o código minificado aparece como chegou.
+- O limite de envios por projeto vale por cópia da função. Quem segura um pico grande é o limite do API Gateway, de 20 pedidos por segundo.
+- O pico é contado em janelas fixas de 5 minutos.
+- Se a função cair entre gravar o erro e avisar o Discord, o aviso se perde, mas o erro aparece no painel.
+- Ao apagar a stack, a tabela fica, para não perder dados por engano.

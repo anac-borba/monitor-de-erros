@@ -1,7 +1,8 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Acessos } from "./acessos.ts";
+import { panelPolicy } from "./politica.ts";
 import { RateLimiter } from "./ratelimit.ts";
 import { InputError, type Monitor } from "./store.ts";
 
@@ -9,12 +10,6 @@ const ROOT = new URL("..", import.meta.url);
 const file = (p: string) => readFileSync(new URL(p, ROOT));
 const MAX_BODY = 64 * 1024;
 const MAX_MAP = 20 * 1024 * 1024;
-
-function panelPolicy(html: string): string {
-  const start = html.indexOf("<script>") + "<script>".length;
-  const hash = createHash("sha256").update(html.slice(start, html.indexOf("</script>", start))).digest("base64");
-  return `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
-}
 
 function parseJson(text: string): any {
   let body: unknown;

@@ -1,15 +1,11 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { culprit, fingerprint } from "./fingerprint.ts";
+import { clip, prepareEvent, type IncomingEvent } from "./evento.ts";
 import { scrub } from "./scrub.ts";
 import { SourceMap } from "./sourcemap.ts";
-import { parseStack, type Frame } from "./stack.ts";
-import { parseUA } from "./useragent.ts";
+import type { Frame } from "./stack.ts";
 
-export interface IncomingEvent {
-  type?: string; message?: string; stack?: string; url?: string; release?: string; user?: string;
-  breadcrumbs?: Array<{ ts?: number; kind?: string; text?: string }>; tags?: Record<string, string>;
-}
+export type { IncomingEvent };
 export type AlertKind = "new" | "regression" | "spike";
 export interface Alert { kind: AlertKind; project: string; issueId: number; title: string; culprit: string; release: string | null; count?: number }
 
@@ -48,8 +44,6 @@ export class InputError extends Error {
 }
 
 const mapKey = (file: string) => file.replace(/^[a-z-]+:\/\/[^/]+/i, "").replace(/[?#].*$/, "").replace(/^\/+/, "").replace(/\.map$/, "").slice(0, 300);
-
-const clip = (s: unknown, n: number) => (s == null ? null : String(s).slice(0, n));
 
 export class Monitor {
   db: DatabaseSync;
@@ -131,18 +125,9 @@ export class Monitor {
     const project = this.projectByKey(projectKey);
     if (!project) throw new Error("projeto não encontrado");
     const t = this.now();
-    const type = clip(e.type, 80) || "Error";
-    const message = scrub(clip(e.message, 1000) || "(sem mensagem)");
-    const release = clip(e.release, 60);
-    const frames = this.toSource(project.id, release, parseStack(scrub(clip(e.stack, 20000)), project.origin ?? undefined)
-      .map((f) => ({ ...f, file: scrub(f.file) })));
-    const fp = fingerprint(type, message, frames);
-    const ua = parseUA(userAgent);
-    const userHash = e.user ? createHash("sha256").update(this.salt + e.user).digest("hex").slice(0, 12) : null;
-    const crumbs = (Array.isArray(e.breadcrumbs) ? e.breadcrumbs : []).slice(-20)
-      .map((b) => ({ ts: Number(b.ts) || t, kind: clip(b.kind, 20) || "log", text: scrub(clip(b.text, 300)) }));
-    const tags = Object.fromEntries(Object.entries(e.tags && typeof e.tags === "object" ? e.tags : {}).slice(0, 20)
-      .map(([k, v]) => [clip(k, 40), scrub(clip(v, 200))]));
+    const ev = prepareEvent(e, { now: t, salt: this.salt, origin: project.origin, userAgent,
+      toSource: (release, frames) => this.toSource(project.id, release, frames) });
+    const { type, message, release, frames, fp, userHash } = ev;
 
     const alerts: Alert[] = [];
     const result = this.tx(() => {
@@ -151,9 +136,9 @@ export class Monitor {
       if (!issue) {
         isNew = true;
         const r = this.db.prepare(`INSERT INTO issues (project_id, fingerprint, type, message, culprit, first_seen, last_seen, first_release, last_release)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(project.id, fp, type, message, culprit(frames), t, t, release, release);
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(project.id, fp, type, message, ev.culprit, t, t, release, release);
         issue = { id: Number(r.lastInsertRowid), status: "unresolved" };
-        alerts.push({ kind: "new", project: project.name, issueId: issue.id, title: `${type}: ${message}`, culprit: culprit(frames), release });
+        alerts.push({ kind: "new", project: project.name, issueId: issue.id, title: `${type}: ${message}`, culprit: ev.culprit, release });
       } else if (issue.status === "resolved" && (!issue.resolved_in || release !== issue.resolved_in)) {
         this.db.prepare("UPDATE issues SET status = 'unresolved', regressed_at = ? WHERE id = ?").run(t, issue.id);
         alerts.push({ kind: "regression", project: project.name, issueId: issue.id, title: `${type}: ${message}`, culprit: issue.culprit, release });
@@ -161,8 +146,8 @@ export class Monitor {
       this.db.prepare("UPDATE issues SET count = count + 1, last_seen = ?, last_release = COALESCE(?, last_release), message = ? WHERE id = ?")
         .run(t, release, message, issue.id);
       this.db.prepare(`INSERT INTO events (issue_id, ts, release, url, browser, os, user_hash, message, frames, breadcrumbs, tags)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(issue.id, t, release, scrub(clip(e.url, 500)) ?? null, ua.browser, ua.os, userHash,
-        message, JSON.stringify(frames.slice(0, 30)), JSON.stringify(crumbs), JSON.stringify(tags));
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(issue.id, t, release, ev.url, ev.browser, ev.os, userHash,
+        message, JSON.stringify(frames.slice(0, 30)), JSON.stringify(ev.breadcrumbs), JSON.stringify(ev.tags));
       if (userHash) this.db.prepare("INSERT OR IGNORE INTO issue_users (issue_id, user_hash) VALUES (?, ?)").run(issue.id, userHash);
       this.db.prepare("INSERT INTO issue_hours (issue_id, hour, n) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1")
         .run(issue.id, Math.floor(t / 3_600_000));
@@ -172,7 +157,7 @@ export class Monitor {
     });
 
     const spike = this.checkSpike(result.issueId, t);
-    if (spike && !result.ignored) alerts.push({ kind: "spike", project: project.name, issueId: result.issueId, title: `${type}: ${message}`, culprit: culprit(frames), release, count: spike });
+    if (spike && !result.ignored) alerts.push({ kind: "spike", project: project.name, issueId: result.issueId, title: `${type}: ${message}`, culprit: ev.culprit, release, count: spike });
     for (const a of alerts) this.onAlert(a);
     return { issueId: result.issueId, isNew: result.isNew };
   }

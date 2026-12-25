@@ -124,6 +124,10 @@ O SDK também está pronto para o npm em [`sdk-npm/`](sdk-npm), como **monitor-d
 - **Acessos ao painel:** o botão "Acessos" mostra quem entrou e quem errou o token, com navegador, hora e só o começo do IP. Dez tokens errados bloqueiam o endereço por 15 minutos e mandam um aviso ao webhook.
 - **Avisos assinados:** com `ALERT_SECRET`, cada aviso leva `X-Monitor-Timestamp` e `X-Monitor-Signature`, o HMAC-SHA256 de `hora.corpo`. Quem recebe usa `conferir`, de [`src/assinatura.ts`](src/assinatura.ts), sobre o corpo cru. Avisos com mais de 5 minutos são recusados. O Discord ignora esses cabeçalhos; eles servem para um servidor seu.
 
+## Versão para a AWS
+
+A pasta [`aws/`](aws/README.md) tem uma versão sem servidor fixo, para resolver o maior limite da versão atual: no plano gratuito do Render, o painel esquece os erros quando reinicia. Lá, os eventos passam por uma fila e ficam no DynamoDB. O agrupamento, a limpeza de dados pessoais, o painel e o SDK são os mesmos. Os testes rodam contra uma AWS simulada; ela ainda não está em uso.
+
 ## Limites
 
 - O bloqueio por tentativas vive na memória e recomeça quando o servidor reinicia. Atrás de um proxy que não limpa o `X-Forwarded-For`, dá para trocar de endereço e escapar dele, então a proteção principal é um `ADMIN_TOKEN` longo e sorteado.
@@ -143,6 +147,7 @@ src/acessos.ts   registro de acessos e bloqueio por tentativas
 src/assinatura.ts  assinatura dos avisos
 src/server.ts    API, ingestão e painel
 public/          painel e loja de demonstração
+aws/             versão com Lambda, SQS e DynamoDB
 tests/           testes
 ```
 
