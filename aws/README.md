@@ -15,6 +15,25 @@ flowchart LR
   falhas --> alarme["Alarme por e-mail"]
 ```
 
+## No ar
+
+Publicada em 25/12/2026, na região de Ohio, com 22 recursos criados pelo `template.yaml`. Um erro de teste passou pelo caminho inteiro e chegou ao painel com o e-mail já apagado:
+
+![Painel com um erro de teste; o endereço de e-mail aparece como [e-mail]](../docs/aws/painel.png)
+
+<details>
+<summary>Telas do console da AWS</summary>
+
+O número da conta e os endereços estão cobertos.
+
+![As três funções no Lambda](../docs/aws/lambda.png)
+![A tabela ativa no DynamoDB](../docs/aws/dynamodb.png)
+![Alarmes, tópico de avisos e API](../docs/aws/recursos-1.png)
+![Filas, função do painel e função que processa](../docs/aws/recursos-2.png)
+![Permissões, registros e tabela](../docs/aws/recursos-3.png)
+
+</details>
+
 ## Decisões
 
 | Decisão | Motivo | Custo |

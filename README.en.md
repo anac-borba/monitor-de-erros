@@ -76,4 +76,4 @@ MIT license.
 
 ## AWS version
 
-[`aws/`](aws/README.md) (Portuguese) has a serverless version with API Gateway, SQS, Lambda and DynamoDB, reusing the same grouping, scrubbing, panel and SDK. Its tests run against a simulated AWS; it is not in use yet.
+[`aws/`](aws/README.md) (Portuguese) has a serverless version with API Gateway, SQS, Lambda and DynamoDB, reusing the same grouping, scrubbing, panel and SDK. It was deployed to my AWS account on 2026-12-25 and tested end to end with a test project ([screenshots](aws/README.md#no-ar)). My sites still report to the Render version.

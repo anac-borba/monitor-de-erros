@@ -126,7 +126,7 @@ O SDK também está pronto para o npm em [`sdk-npm/`](sdk-npm), como **monitor-d
 
 ## Versão para a AWS
 
-A pasta [`aws/`](aws/README.md) tem uma versão sem servidor fixo, para resolver o maior limite da versão atual: no plano gratuito do Render, o painel esquece os erros quando reinicia. Lá, os eventos passam por uma fila e ficam no DynamoDB. O agrupamento, a limpeza de dados pessoais, o painel e o SDK são os mesmos. Os testes rodam contra uma AWS simulada; ela ainda não está em uso.
+A pasta [`aws/`](aws/README.md) tem uma versão sem servidor fixo, para resolver o maior limite da versão atual: no plano gratuito do Render, o painel esquece os erros quando reinicia. Lá, os eventos passam por uma fila e ficam no DynamoDB. O agrupamento, a limpeza de dados pessoais, o painel e o SDK são os mesmos. Ela foi publicada na minha conta em 25/12/2026 e testada de ponta a ponta com um projeto de teste ([veja as telas](aws/README.md#no-ar)). Os meus sites ainda enviam os erros para a versão do Render.
 
 ## Limites
 
