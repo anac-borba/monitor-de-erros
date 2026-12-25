@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { afterEach } from "node:test";
 import { build } from "esbuild";
 import exemplo from "../src/exemplo.json" with { type: "json" };
 import { webhookSender } from "../src/alerts.ts";
@@ -16,8 +16,12 @@ import { Monitor, type Alert } from "../src/store.ts";
 const MIN = 60_000, DAY = 24 * 60 * MIN;
 const MAPA = JSON.stringify(exemplo.map);
 
+const abertos: (() => void)[] = [];
+afterEach(() => abertos.splice(0).forEach((fechar) => fechar()));
+
 async function start(mon = new Monitor()) {
   const srv = createApp(mon, { adminToken: "admin" }).listen(0);
+  abertos.push(() => { srv.closeAllConnections(); srv.close(); });
   await once(srv, "listening");
   const port = (srv.address() as { port: number }).port;
   return { mon, port, base: `http://127.0.0.1:${port}`, close: () => { srv.closeAllConnections(); srv.close(); } };

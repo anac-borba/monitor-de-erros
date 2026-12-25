@@ -10,8 +10,9 @@ const MAX_BODY = 64 * 1024;
 const MAX_MAP = 20 * 1024 * 1024;
 
 function panelPolicy(html: string): string {
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]!).digest("base64")}'`);
-  return `default-src 'none'; script-src ${scripts.join(" ")}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+  const start = html.indexOf("<script>") + "<script>".length;
+  const hash = createHash("sha256").update(html.slice(start, html.indexOf("</script>", start))).digest("base64");
+  return `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
 }
 
 function parseJson(text: string): any {
