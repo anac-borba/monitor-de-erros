@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { culprit, fingerprint } from "./fingerprint.ts";
 import { scrub } from "./scrub.ts";
+import { SourceMap } from "./sourcemap.ts";
 import { parseStack, type Frame } from "./stack.ts";
 import { parseUA } from "./useragent.ts";
 
@@ -26,25 +27,45 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS events_issue ON events(issue_id, id);
 CREATE TABLE IF NOT EXISTS issue_users (issue_id INTEGER NOT NULL, user_hash TEXT NOT NULL, PRIMARY KEY (issue_id, user_hash));
 CREATE TABLE IF NOT EXISTS issue_hours (issue_id INTEGER NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (issue_id, hour));
+CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS source_maps (
+  id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, release TEXT NOT NULL, file TEXT NOT NULL, map TEXT NOT NULL, created_at INTEGER NOT NULL,
+  UNIQUE (project_id, release, file)
+);
 `;
 
 const KEEP_EVENTS = 100;
 const SPIKE_COUNT = 50;
 const SPIKE_WINDOW = 5 * 60_000;
 const SPIKE_COOLDOWN = 30 * 60_000;
+const KEEP_RELEASES = 10;
+const CACHED_MAPS = 8;
+const DAY = 24 * 3_600_000;
+
+export class InputError extends Error {
+  status: number;
+  constructor(message: string, status = 400) { super(message); this.status = status; }
+}
+
+const mapKey = (file: string) => file.replace(/^[a-z-]+:\/\/[^/]+/i, "").replace(/[?#].*$/, "").replace(/^\/+/, "").replace(/\.map$/, "").slice(0, 300);
 
 const clip = (s: unknown, n: number) => (s == null ? null : String(s).slice(0, n));
 
 export class Monitor {
   db: DatabaseSync;
   private salt: string;
-  private recent = new Map<number, number[]>();
-  private spikeAt = new Map<number, number>();
+  private maps = new Map<number, SourceMap | null>();
 
   constructor(path = ":memory:", private onAlert: (a: Alert) => void = () => {}, private now = () => Date.now(), salt?: string) {
     this.db = new DatabaseSync(path);
     this.db.exec("PRAGMA journal_mode=WAL;" + SCHEMA);
-    this.salt = salt ?? randomBytes(16).toString("hex");
+    if (!this.db.prepare("SELECT 1 FROM pragma_table_info('issues') WHERE name = 'spike_at'").get()) this.db.exec("ALTER TABLE issues ADD COLUMN spike_at INTEGER");
+    this.salt = salt ?? this.savedSalt();
+  }
+
+  private savedSalt(): string {
+    this.db.prepare("INSERT OR IGNORE INTO settings (name, value) VALUES ('salt', ?)").run(randomBytes(16).toString("hex"));
+    return (this.db.prepare("SELECT value FROM settings WHERE name = 'salt'").get() as { value: string }).value;
   }
 
   private tx<T>(fn: () => T): T {
@@ -67,16 +88,55 @@ export class Monitor {
       (SELECT COUNT(*) FROM issues i WHERE i.project_id = p.id AND i.status = 'unresolved') AS open FROM projects p ORDER BY p.id`).all();
   }
 
+  addSourceMap(projectId: number, release: string, file: string, map: string): void {
+    if (!this.db.prepare("SELECT 1 FROM projects WHERE id = ?").get(projectId)) throw new InputError("projeto não encontrado", 404);
+    const version = clip(release, 60), name = mapKey(file ?? "");
+    if (!version || !name) throw new InputError("informe a versão e o arquivo");
+    try { new SourceMap(map); } catch (e: any) { throw new InputError(e.message); }
+    this.tx(() => {
+      this.db.prepare("DELETE FROM source_maps WHERE project_id = ? AND release = ? AND file = ?").run(projectId, version, name);
+      this.db.prepare("INSERT INTO source_maps (project_id, release, file, map, created_at) VALUES (?, ?, ?, ?, ?)").run(projectId, version, name, map, this.now());
+      this.db.prepare(`DELETE FROM source_maps WHERE project_id = ? AND release NOT IN
+        (SELECT release FROM source_maps WHERE project_id = ? GROUP BY release ORDER BY MAX(id) DESC LIMIT ${KEEP_RELEASES})`).run(projectId, projectId);
+    });
+    this.maps.clear();
+  }
+
+  sourceMaps(projectId: number) {
+    return this.db.prepare("SELECT release, COUNT(*) AS files, MAX(created_at) AS at FROM source_maps WHERE project_id = ? GROUP BY release ORDER BY MAX(id) DESC").all(projectId);
+  }
+
+  private mapFor(projectId: number, release: string | null, file: string): SourceMap | null {
+    if (!release) return null;
+    const row = this.db.prepare("SELECT id FROM source_maps WHERE project_id = ? AND release = ? AND file = ?").get(projectId, release, mapKey(file)) as { id: number } | undefined;
+    if (!row) return null;
+    if (!this.maps.has(row.id)) {
+      if (this.maps.size >= CACHED_MAPS) this.maps.delete(this.maps.keys().next().value!);
+      this.maps.set(row.id, new SourceMap((this.db.prepare("SELECT map FROM source_maps WHERE id = ?").get(row.id) as { map: string }).map));
+    }
+    return this.maps.get(row.id)!;
+  }
+
+  private toSource(projectId: number, release: string | null, frames: Frame[]): Frame[] {
+    const origins = frames.map((f) => (f.line && f.col ? this.mapFor(projectId, release, f.file)?.find(f.line, f.col) ?? null : null));
+    return frames.map((f, i) => {
+      const o = origins[i];
+      if (!o) return f;
+      return { fn: origins[i + 1]?.name ?? f.fn, file: o.file, line: o.line, col: o.col, inApp: f.inApp && !o.file.includes("node_modules/"),
+        context: o.context.map((l) => ({ n: l.n, text: scrub(l.text) })), built: `${f.file}:${f.line}:${f.col}` };
+    });
+  }
+
   ingest(projectKey: string, e: IncomingEvent, userAgent?: string): { issueId: number; isNew: boolean } {
     const project = this.projectByKey(projectKey);
     if (!project) throw new Error("projeto não encontrado");
     const t = this.now();
     const type = clip(e.type, 80) || "Error";
     const message = scrub(clip(e.message, 1000) || "(sem mensagem)");
-    const frames: Frame[] = parseStack(scrub(clip(e.stack, 20000)), project.origin ?? undefined)
-      .map((f) => ({ ...f, file: scrub(f.file) }));
-    const fp = fingerprint(type, message, frames);
     const release = clip(e.release, 60);
+    const frames = this.toSource(project.id, release, parseStack(scrub(clip(e.stack, 20000)), project.origin ?? undefined)
+      .map((f) => ({ ...f, file: scrub(f.file) })));
+    const fp = fingerprint(type, message, frames);
     const ua = parseUA(userAgent);
     const userHash = e.user ? createHash("sha256").update(this.salt + e.user).digest("hex").slice(0, 12) : null;
     const crumbs = (Array.isArray(e.breadcrumbs) ? e.breadcrumbs : []).slice(-20)
@@ -118,14 +178,20 @@ export class Monitor {
   }
 
   private checkSpike(issueId: number, t: number): number | null {
-    const list = (this.recent.get(issueId) ?? []).filter((x) => t - x < SPIKE_WINDOW);
-    list.push(t);
-    this.recent.set(issueId, list);
-    if (list.length >= SPIKE_COUNT && t - (this.spikeAt.get(issueId) ?? -Infinity) > SPIKE_COOLDOWN) {
-      this.spikeAt.set(issueId, t);
-      return list.length;
-    }
-    return null;
+    const { n } = this.db.prepare("SELECT COUNT(*) AS n FROM events WHERE issue_id = ? AND ts > ?").get(issueId, t - SPIKE_WINDOW) as { n: number };
+    if (n < SPIKE_COUNT) return null;
+    const r = this.db.prepare("UPDATE issues SET spike_at = ? WHERE id = ? AND (spike_at IS NULL OR spike_at < ?)").run(t, issueId, t - SPIKE_COOLDOWN);
+    return r.changes ? n : null;
+  }
+
+  prune(days: number): number {
+    const limit = this.now() - days * DAY;
+    return this.tx(() => {
+      const old = "(SELECT id FROM issues WHERE last_seen < ?)";
+      for (const table of ["events", "issue_users", "issue_hours"]) this.db.prepare(`DELETE FROM ${table} WHERE issue_id IN ${old}`).run(limit);
+      this.db.prepare("DELETE FROM issue_hours WHERE hour < ?").run(Math.floor((this.now() - 2 * DAY) / 3_600_000));
+      return Number(this.db.prepare("DELETE FROM issues WHERE last_seen < ?").run(limit).changes);
+    });
   }
 
   setStatus(issueId: number, status: "resolved" | "ignored" | "unresolved") {
@@ -139,8 +205,8 @@ export class Monitor {
   issues(projectId: number, status = "unresolved", q = "") {
     const hourNow = Math.floor(this.now() / 3_600_000);
     const rows = this.db.prepare(`SELECT i.*, (SELECT COUNT(*) FROM issue_users u WHERE u.issue_id = i.id) AS users FROM issues i
-      WHERE project_id = ? AND status = ? AND (? = '' OR message LIKE ? OR type LIKE ? OR culprit LIKE ?) ORDER BY last_seen DESC LIMIT 200`)
-      .all(projectId, status, q, `%${q}%`, `%${q}%`, `%${q}%`) as any[];
+      WHERE project_id = ? AND status = ? AND (? = '' OR instr(lower(message), lower(?)) OR instr(lower(type), lower(?)) OR instr(lower(culprit), lower(?))) ORDER BY last_seen DESC LIMIT 200`)
+      .all(projectId, status, q, q, q, q) as any[];
     const hours = this.db.prepare("SELECT hour, n FROM issue_hours WHERE issue_id = ? AND hour > ?");
     return rows.map((r) => {
       const h = new Array(24).fill(0);

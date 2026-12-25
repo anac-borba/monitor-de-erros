@@ -1,12 +1,26 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { RateLimiter } from "./ratelimit.ts";
-import type { Monitor } from "./store.ts";
+import { InputError, type Monitor } from "./store.ts";
 
 const ROOT = new URL("..", import.meta.url);
 const file = (p: string) => readFileSync(new URL(p, ROOT));
 const MAX_BODY = 64 * 1024;
+const MAX_MAP = 20 * 1024 * 1024;
+
+function panelPolicy(html: string): string {
+  const start = html.indexOf("<script>") + "<script>".length;
+  const hash = createHash("sha256").update(html.slice(start, html.indexOf("</script>", start))).digest("base64");
+  return `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+}
+
+function parseJson(text: string): any {
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { throw new InputError("JSON inválido"); }
+  if (!body || typeof body !== "object") throw new InputError("JSON inválido");
+  return body;
+}
 
 export interface Options {
   adminToken?: string; perMinute?: number; demo?: boolean;
@@ -30,10 +44,10 @@ export function createApp(mon: Monitor, opt: Options = {}) {
     res.end(body === undefined ? "" : JSON.stringify(body));
   };
 
-  const readBody = (req: IncomingMessage) => new Promise<string>((ok, fail) => {
+  const readBody = (req: IncomingMessage, limit = MAX_BODY) => new Promise<string>((ok, fail) => {
     let size = 0; const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => { size += c.length; if (size <= MAX_BODY) chunks.push(c); });
-    req.on("end", () => size > MAX_BODY ? fail(Object.assign(new Error("grande demais"), { status: 413 })) : ok(Buffer.concat(chunks).toString("utf8")));
+    req.on("data", (c: Buffer) => { size += c.length; if (size <= limit) chunks.push(c); else chunks.length = 0; });
+    req.on("end", () => size > limit ? fail(new InputError("grande demais", 413)) : ok(Buffer.concat(chunks).toString("utf8")));
     req.on("error", fail);
   });
 
@@ -44,8 +58,8 @@ export function createApp(mon: Monitor, opt: Options = {}) {
   };
 
   return createServer(async (req, res) => {
-    const url = new URL(req.url ?? "/", "http://x");
-    const path = url.pathname;
+    const [path = "/", query = ""] = (req.url ?? "/").split("?", 2);
+    const params = new URLSearchParams(query);
     if (path === "/healthz") return send(res, 200, { ok: true });
     try {
       const ing = path.match(/^\/api\/([A-Za-z0-9_-]{6,64})\/events$/);
@@ -66,8 +80,10 @@ export function createApp(mon: Monitor, opt: Options = {}) {
       if (req.method === "GET" && static_[path]) {
         const [p, type] = static_[path]!;
         if (path === "/demo" && !opt.demo) return send(res, 404, { error: "não encontrado" });
-        res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff" });
-        return res.end(file(p));
+        const body = file(p);
+        const policy: Record<string, string> = path === "/" ? { "Content-Security-Policy": panelPolicy(body.toString("utf8")), "Referrer-Policy": "no-referrer" } : {};
+        res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", ...policy });
+        return res.end(body);
       }
       if (path === "/demo/api/pedido" && opt.demo) return send(res, 500, { error: "falha simulada no servidor" });
 
@@ -75,11 +91,19 @@ export function createApp(mon: Monitor, opt: Options = {}) {
         if (!isAdmin(req)) return send(res, 401, { error: "token inválido" });
         if (req.method === "GET" && path === "/api/projects") return send(res, 200, mon.projects());
         if (req.method === "POST" && path === "/api/projects") {
-          const b = JSON.parse((await readBody(req)) || "{}");
+          const b = parseJson(await readBody(req));
+          if (typeof b.name !== "string" || !b.name.trim()) throw new InputError("informe o nome do projeto");
+          if (b.origin && !/^https?:\/\/[^/\s]+$/.test(String(b.origin))) throw new InputError("o endereço deve ser como https://exemplo.com");
           return send(res, 201, mon.createProject(String(b.name ?? ""), b.origin ? String(b.origin) : undefined));
         }
+        const maps = path.match(/^\/api\/projects\/(\d+)\/sourcemaps$/);
+        if (req.method === "GET" && maps) return send(res, 200, mon.sourceMaps(Number(maps[1])));
+        if (req.method === "POST" && maps) {
+          mon.addSourceMap(Number(maps[1]), params.get("release") ?? "", params.get("file") ?? "", await readBody(req, MAX_MAP));
+          return send(res, 201, { ok: true });
+        }
         const list = path.match(/^\/api\/projects\/(\d+)\/issues$/);
-        if (req.method === "GET" && list) return send(res, 200, mon.issues(Number(list[1]), url.searchParams.get("status") ?? "unresolved", url.searchParams.get("q") ?? ""));
+        if (req.method === "GET" && list) return send(res, 200, mon.issues(Number(list[1]), params.get("status") ?? "unresolved", params.get("q") ?? ""));
         const one = path.match(/^\/api\/issues\/(\d+)$/);
         if (req.method === "GET" && one) { const d = mon.issue(Number(one[1])); return d ? send(res, 200, d) : send(res, 404, { error: "não encontrado" }); }
         const st = path.match(/^\/api\/issues\/(\d+)\/(resolve|ignore|reopen)$/);
@@ -90,6 +114,8 @@ export function createApp(mon: Monitor, opt: Options = {}) {
       }
       send(res, 404, { error: "não encontrado" });
     } catch (e: any) {
+      if (res.headersSent) return res.destroy();
+      if (e instanceof InputError) return send(res, e.status, { error: e.message });
       console.error(e);
       send(res, 500, { error: "erro interno" });
     }

@@ -1,4 +1,6 @@
-export interface Frame { fn: string; file: string; line: number | null; col: number | null; inApp: boolean }
+import type { SourceLine } from "./sourcemap.ts";
+
+export interface Frame { fn: string; file: string; line: number | null; col: number | null; inApp: boolean; context?: SourceLine[]; built?: string }
 
 const V8 = /^\s*at (?:(?:async )?(?:new )?(.+?) \()?(.+?):(\d+):(\d+)\)?\s*$/;
 const GECKO = /^\s*(.*?)@(.+?):(\d+):(\d+)\s*$/;
@@ -10,7 +12,7 @@ export function parseStack(stack: string | undefined | null, appOrigin?: string)
   for (const raw of stack.split("\n").slice(0, 60)) {
     const m = V8.exec(raw) || GECKO.exec(raw);
     if (!m) continue;
-    const fn = (m[1] || "").replace(/^Object\./, "").trim() || "(anônima)";
+    const fn = (m[1] || "").replace(/^.*\[as ([^\]]+)\]$/, "$1").replace(/^Object\./, "").trim() || "(anônima)";
     const file = m[2] || "";
     const inApp = !VENDOR.test(file) && (!appOrigin || file.startsWith(appOrigin) || !/^https?:/.test(file));
     frames.push({ fn, file, line: Number(m[3]) || null, col: Number(m[4]) || null, inApp });

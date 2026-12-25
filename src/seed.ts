@@ -1,3 +1,4 @@
+import exemplo from "./exemplo.json" with { type: "json" };
 import type { Monitor } from "./store.ts";
 
 const UA = {
@@ -8,7 +9,7 @@ const UA = {
 
 const ERRORS = [
   { type: "TypeError", message: "Cannot read properties of undefined (reading 'preco')", weight: 40,
-    stack: "TypeError: Cannot read properties of undefined (reading 'preco')\n    at somaCarrinho (https://loja.exemplo/assets/app.4f2a91c3.js:1:2841)\n    at atualizarResumo (https://loja.exemplo/assets/app.4f2a91c3.js:1:3310)\n    at HTMLButtonElement.<anonymous> (https://loja.exemplo/assets/app.4f2a91c3.js:1:990)" },
+    stack: exemplo.stack },
   { type: "Error", message: "Falha ao finalizar pedido: servidor respondeu 500", weight: 14,
     stack: "Error: Falha ao finalizar pedido: servidor respondeu 500\n    at finalizarPedido (https://loja.exemplo/assets/checkout.9c1d22ab.js:1:512)\n    at async enviar (https://loja.exemplo/assets/checkout.9c1d22ab.js:1:1204)" },
   { type: "SyntaxError", message: "JSON.parse: unexpected character at line 1 column 1 of the JSON data", weight: 8,
@@ -21,6 +22,8 @@ export function seed(mon: Monitor, key: string, now: number, setNow: (t: number)
   const rnd = (() => { let s = 42; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
   const crumbs = [{ kind: "navegação", text: "/carrinho" }, { kind: "clique", text: "button#finalizar “Finalizar compra”" }];
   const times = Array.from({ length: 260 }, () => now - Math.floor(rnd() * 24 * 3_600_000)).sort((x, y) => x - y);
+  const project = mon.projectByKey(key);
+  if (project) for (const release of ["1.3.0", "1.4.0"]) mon.addSourceMap(project.id, release, exemplo.file, JSON.stringify(exemplo.map));
   for (const t of times) {
     const r = rnd() * 67; let acc = 0;
     const e = ERRORS.find((x) => (acc += x.weight) >= r) ?? ERRORS[0]!;

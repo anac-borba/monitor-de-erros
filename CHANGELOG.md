@@ -4,6 +4,13 @@ Todas as versões do projeto, da mais nova para a mais antiga.
 
 ## Próxima versão
 
+- **Segurança:** um endereço malformado (`GET //`) derrubava o servidor inteiro. Agora recebe 404, e um teste manda oito variações.
+- **Segurança:** uma mensagem de erro com `@everyone` não marca mais ninguém no Discord, e o painel só executa os próprios scripts (Content-Security-Policy por hash).
+- *Source maps*: o erro em código minificado mostra arquivo, função, linha e trecho originais. `scripts/enviar-mapas.mjs` envia a pasta do build.
+- Botão "Novo projeto" no painel, com o código pronto para colar no site.
+- O alerta de pico e a contagem de pessoas continuam certos depois de reiniciar o servidor.
+- Problemas sem ocorrência há 90 dias são apagados (`RETENTION_DAYS` muda o prazo, 0 desliga).
+- A busca trata `%` e `_` como texto, e a API de projetos explica o que está errado em vez de responder 500.
 - Acessibilidade: a página passa no axe (WCAG 2.1 AA) no celular e no computador, no claro e no escuro, e o CI barra qualquer problema novo.
 - Laranja mais escuro no painel e na loja de teste, para o texto ficar legível.
 

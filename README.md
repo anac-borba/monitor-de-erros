@@ -1,7 +1,7 @@
 # Monitor de erros
 
 [![Testes](https://github.com/anac-borba/monitor-de-erros/actions/workflows/testes.yml/badge.svg)](https://github.com/anac-borba/monitor-de-erros/actions/workflows/testes.yml)
-![Cobertura 96%](https://img.shields.io/badge/cobertura-96%25-2ea44f)
+![Cobertura 98%](https://img.shields.io/badge/cobertura-98%25-2ea44f)
 ![Node 22](https://img.shields.io/badge/node-22.13+-339933)
 ![TypeScript](https://img.shields.io/badge/TypeScript-estrito-3178C6)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-555)
@@ -30,6 +30,7 @@ No plano gratuito o serviço dorme depois de 15 minutos parado e o disco é apag
 - **Captura** erros não tratados, promessas rejeitadas e erros enviados à mão, com o caminho no código (stack trace).
 - **Agrupa** ocorrências da mesma causa num problema só, mesmo em versões diferentes do site.
 - **Mostra o contexto:** cliques, navegação, falhas de rede e mensagens de erro do console antes do problema, além de navegador, sistema e versão.
+- **Traduz código minificado:** com o *source map* da versão enviado, o painel mostra o arquivo, a função, a linha e o trecho do código original.
 - **Conta pessoas afetadas**, sem guardar quem são.
 - **Avisa** num webhook (Discord, Slack) quando aparece um erro novo, quando um erro resolvido volta numa versão nova ou quando um erro dispara.
 - **Protege dados pessoais:** e-mail, CPF, cartão e tokens são apagados antes de gravar.
@@ -58,6 +59,16 @@ flowchart LR
 | Usuário guardado como hash com sal | Dá para contar pessoas afetadas sem saber quem são | Não dá para procurar os erros de uma pessoa específica |
 | Só os últimos 100 eventos por problema | O banco não cresce sem limite quando um erro dispara | Eventos antigos se perdem, mas os contadores continuam certos |
 | SQLite embutido do Node, sem framework | Zero dependências em produção, sobe com um comando | Um servidor só; para escalar, eu usaria Postgres e uma fila para a ingestão |
+
+## Source maps
+
+Depois do build, envie os mapas da versão e não publique os arquivos `.map` no site:
+
+```bash
+MONITOR_TOKEN=... node scripts/enviar-mapas.mjs dist --servidor https://SEU-MONITOR --projeto 1 --versao 1.4.0
+```
+
+A leitura dos mapas é feita aqui mesmo, sem biblioteca (`src/sourcemap.ts`). O teste minifica 40 funções com o esbuild e confere que cada posição volta para a palavra certa do original. O servidor guarda as 10 versões mais novas de cada projeto.
 
 ## Testes
 
@@ -107,9 +118,7 @@ O SDK também está pronto para o npm em [`sdk-npm/`](sdk-npm), como **monitor-d
 
 ## Limites
 
-- Ainda não lê *source maps*, então em código minificado aparecem os nomes minificados.
-- O alerta de pico vive na memória e recomeça se o servidor reiniciar.
-- Os projetos são criados pela API (`POST /api/projects`); o painel ainda não tem essa tela.
+- O *source map* precisa chegar antes do erro: eventos já gravados não são traduzidos de novo.
 - O SQLite do Node ainda é experimental (Node 22.13 ou mais novo).
 
 ## Estrutura

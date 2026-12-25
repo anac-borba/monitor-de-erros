@@ -12,7 +12,7 @@ export function webhookSender(url: string | undefined, baseUrl = "", log = conso
   return (a: Alert) => {
     if (!url) return;
     const text = alertText(a, baseUrl);
-    fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, text }),
+    fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, text, allowed_mentions: { parse: [] } }),
       signal: AbortSignal.timeout(5000) }).catch((e) => log("Falha ao enviar alerta:", e.message));
   };
 }
