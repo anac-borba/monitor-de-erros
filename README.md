@@ -151,6 +151,12 @@ aws/             versão com Lambda, SQS e DynamoDB
 tests/           testes
 ```
 
+## Análise dos dados
+
+Os erros entram no meu [armazém de dados](https://github.com/anac-borba/armazem-de-dados), que guarda o histórico que o Monitor apaga e mostra se cada versão melhorou ou piorou.
+
+Por enquanto ele usa um cenário simulado, que roda o código deste projeto.
+
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).
