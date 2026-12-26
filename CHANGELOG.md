@@ -4,6 +4,8 @@ Todas as versões do projeto, da mais nova para a mais antiga.
 
 ## Próxima versão
 
+- **Correção:** um item nulo no rastro de cliques fazia o servidor responder 500 e perder o erro inteiro.
+- **Correção:** quem identificava as pessoas por um objeto (`user: { id: 1 }`) via todas contadas como a mesma.
 - Versão para a AWS, com API Gateway, SQS, Lambda e DynamoDB, em [`aws/`](aws/README.md). Usa o mesmo agrupamento e a mesma limpeza de dados pessoais.
 - **Segurança:** registro de acessos ao painel, bloqueio de 15 minutos depois de 10 tokens errados, com aviso no webhook, e avisos assinados com HMAC (`ALERT_SECRET`).
 - **Privacidade:** o rastro de cliques não leva mais o que a pessoa digitou num campo.

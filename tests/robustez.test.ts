@@ -182,3 +182,16 @@ test("encher o limitador de chaves novas não devolve crédito a quem já passou
   for (let i = 0; i < 500; i++) r.take("y" + i);
   assert.equal(r.take("insistente"), false);
 });
+
+test("rastro com item nulo não derruba o envio, e usuário em objeto não vira a mesma pessoa", () => {
+  const mon = new Monitor(":memory:"), { key } = mon.createProject("x");
+  const enviar = (extra: object) => mon.ingest(key, { message: "Falhou", ...extra } as any).issueId;
+  const id = enviar({ breadcrumbs: [null, "solto", { kind: "clique", text: "ok" }], tags: { a: null }, stack: null, user: { id: 1 } });
+  enviar({ user: { id: 2 } });
+  enviar({ user: { id: 2 } });
+  enviar({ user: "" });
+  const { issue, events } = mon.issue(id)!;
+  assert.equal(issue.count, 4);
+  assert.equal(issue.users, 2);
+  assert.equal(events.at(-1).breadcrumbs.length, 1);
+});
