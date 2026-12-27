@@ -171,5 +171,8 @@ test("vigia: avisa quando quebra e quando volta, uma vez cada, e ignora o que n√
     assert.match(voltou.textos, /Voltou ao normal:\*\* KV Raft/);
     assert.match(voltou.textos, /Voltou ao normal:\*\* cora, ci/);
     assert.deepEqual(voltou.falhando, []);
+    avisos.length = 0;
+    await vigia({ pausa: 1, teste: true });
+    assert.match(avisos[0].texto, /Vigia ligado:\*\* 88 itens conferidos, 0 com problema/);
   } finally { globalThis.fetch = original; }
 });

@@ -1,10 +1,10 @@
 export const SITES: Array<[string, string]> = [
   ["Portfólio", "https://anac-borba.github.io/"],
   ["Projeto Lumière", "https://anac-borba.github.io/projeto-lumiere/"],
-  ["Analisador de fotografia", "https://anac-borba.github.io/analisador-de-fotografia/"],
-  ["Previs 3D", "https://anac-borba.github.io/previs-3d/"],
-  ["Comparador de continuidade", "https://anac-borba.github.io/comparador-de-continuidade/"],
-  ["Gerador de LUT", "https://anac-borba.github.io/gerador-de-lut/"],
+  ["Analisador de fotografia", "https://anac-borba.github.io/Analisador-de-Fotografia/"],
+  ["Previs 3D", "https://anac-borba.github.io/Previs-3D/"],
+  ["Comparador de continuidade", "https://anac-borba.github.io/Comparador-de-Continuidade/"],
+  ["Gerador de LUT", "https://anac-borba.github.io/Gerador-de-LUT/"],
   ["Espiral", "https://anac-borba.github.io/Espiral/"],
   ["Armazém de Dados", "https://anac-borba.github.io/armazem-de-dados/"],
   ["Cinema em Dados", "https://anac-borba.github.io/cinema-em-dados/"],
@@ -13,7 +13,7 @@ export const SITES: Array<[string, string]> = [
   ["Render Farm (demonstração)", "https://anac-borba.github.io/render-farm/"],
   ["Monitor de Erros (demonstração)", "https://anac-borba.github.io/monitor-de-erros/"],
   ["Corpora", "https://anac-borba.github.io/Corpora/"],
-  ["Dozy", "https://anac-borba.github.io/dozy/"],
+  ["Dozy", "https://anac-borba.github.io/Dozy/"],
   ["Monitor de Erros no Render", "https://monitor-de-erros.onrender.com/healthz"],
 ];
 

@@ -69,6 +69,13 @@ O SDK só avisa de erros em páginas que abriram. Uma quarta função, `vigia`, 
 
 Ela avisa no Discord quando algo quebra e quando volta, uma vez cada. Se o GitHub não responder, nada muda. O que quebra e volta dentro da mesma hora não gera aviso, de propósito.
 
+Para ver a mensagem chegar sem esperar um problema:
+
+```bash
+aws lambda invoke --function-name monitor-de-erros-vigia --cli-read-timeout 160 \
+  --cli-binary-format raw-in-base64-out --payload '{"teste":true}' /tmp/vigia.json && cat /tmp/vigia.json
+```
+
 ## Publicar
 
 No CloudShell da AWS, na região do seu projeto:

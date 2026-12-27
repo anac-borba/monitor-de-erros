@@ -49,7 +49,7 @@ function mensagens(linhas: string[]): string[] {
   return partes;
 }
 
-export async function handler({ pausa = 10_000 }: { pausa?: number } = {}) {
+export async function handler({ pausa = 10_000, teste = false }: { pausa?: number; teste?: boolean } = {}) {
   const agora = Date.now(), lista = alvos(pausa);
   const antes: Record<string, number> = (await db.send(new GetCommand({ TableName, Key, ConsistentRead: true }))).Item?.falhas ?? {};
   const vistos = await Promise.all(lista.map((a) => a.ver()));
@@ -60,6 +60,7 @@ export async function handler({ pausa = 10_000 }: { pausa?: number } = {}) {
     if (ok === false && !desde) linhas.push(`**${a.titulo}:** ${a.texto}\n<${a.link}>`);
     if (ok === true && desde) linhas.push(`**Voltou ao normal:** ${a.texto}, depois de ${duracao(agora - desde)}`);
   });
+  if (teste) linhas.push(`**Vigia ligado:** ${lista.length} itens conferidos, ${Object.keys(falhas).length} com problema`);
   await db.send(new PutCommand({ TableName, Item: { ...Key, falhas, visto_em: agora } }));
   if (linhas.length) {
     const valores = await segredos("webhook", "segredo-avisos"), enviar = textSender(valores.get("webhook"), valores.get("segredo-avisos"));
