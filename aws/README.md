@@ -56,8 +56,18 @@ O número da conta e os endereços estão cobertos.
 | Ocorrências por hora | `H#projeto` | `hora#problema` |
 | Mensagem já processada | `M#mensagem` | `M` |
 | Projeto criado no painel | `PROJETOS` | chave |
+| O que o vigia viu na última vez | `VIGIA` | `ESTADO` |
 
 O índice `por-situacao` lista os problemas de um projeto por situação, do mais recente ao mais antigo.
+
+## Vigia
+
+O SDK só avisa de erros em páginas que abriram. Uma quarta função, `vigia`, roda de hora em hora e cobre o resto:
+
+- **Sites:** abre cada endereço de [`vigiados.ts`](src/vigiados.ts). Só conta como fora do ar depois de três falhas seguidas.
+- **GitHub:** lê o selo público de cada fluxo no ramo principal, sem chave de acesso.
+
+Ela avisa no Discord quando algo quebra e quando volta, uma vez cada. Se o GitHub não responder, nada muda. O que quebra e volta dentro da mesma hora não gera aviso, de propósito.
 
 ## Publicar
 
@@ -81,7 +91,7 @@ Opcionais, também no Parameter Store: `/monitor-de-erros/webhook` (Discord ou S
 
 ### Atualizar pelo GitHub, sem guardar chave da AWS
 
-`github.yaml` cria um papel que só o ambiente `aws` deste repositório pode assumir, e que só troca o código das três funções:
+`github.yaml` cria um papel que só o ambiente `aws` deste repositório pode assumir, e que só troca o código das quatro funções:
 
 ```bash
 aws cloudformation deploy --stack-name monitor-de-erros-github --template-file github.yaml --capabilities CAPABILITY_NAMED_IAM
@@ -96,7 +106,7 @@ pip install 'moto[server,dynamodb,sqs,ssm]'
 npm run aws:testar
 ```
 
-Oito testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, mensagem repetida, regressão, pico, limites e painel.
+Nove testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, mensagem repetida, regressão, pico, limites, painel e vigia.
 
 ## Limites
 

@@ -87,6 +87,9 @@ Resources:
   RegistrosPainel:
     Type: AWS::Logs::LogGroup
     Properties: { LogGroupName: /aws/lambda/monitor-de-erros-painel, RetentionInDays: 14 }
+  RegistrosVigia:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /aws/lambda/monitor-de-erros-vigia, RetentionInDays: 14 }
 
   Receber:
     Type: AWS::Serverless::Function
@@ -161,6 +164,27 @@ Resources:
           Type: HttpApi
           Properties: { ApiId: !Ref Api }
 
+  Vigia:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: monitor-de-erros-vigia
+      Description: De hora em hora, confere se os sites abrem e se algo falhou no GitHub
+      CodeUri: dist/vigia/
+      Timeout: 150
+      LoggingConfig: { LogGroup: !Ref RegistrosVigia }
+      Policies:
+        - Statement:
+            - { Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem"], Resource: !GetAtt Tabela.Arn, Condition: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": [VIGIA] } } }
+            - Effect: Allow
+              Action: ssm:GetParameters
+              Resource:
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/monitor-de-erros/webhook
+                - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/monitor-de-erros/segredo-avisos
+      Events:
+        DeHoraEmHora:
+          Type: Schedule
+          Properties: { Schedule: rate(1 hour), Input: "{}" }
+
   Alarmes:
     Type: AWS::SNS::Topic
     Properties:
@@ -209,6 +233,22 @@ Resources:
       Dimensions: [{ Name: FunctionName, Value: !Ref Receber }]
       Statistic: Sum
       Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alarmes]
+
+  AlarmeVigia:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: monitor-de-erros-vigia-com-erro
+      AlarmDescription: A funcao que vigia os sites esta falhando
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref Vigia }]
+      Statistic: Sum
+      Period: 3600
       EvaluationPeriods: 1
       Threshold: 1
       ComparisonOperator: GreaterThanOrEqualToThreshold

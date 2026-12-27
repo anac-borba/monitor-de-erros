@@ -12,7 +12,7 @@ Object.assign(process.env, { AWS_ENDPOINT_URL: `http://127.0.0.1:${PORTA}`, AWS_
 
 const avisos = [];
 const discord = createServer((req, res) => { let s = ""; req.on("data", (c) => (s += c)).on("end", () => { avisos.push({ texto: JSON.parse(s).text, assinatura: req.headers["x-monitor-signature"] }); res.end(); }); });
-let moto, sqs, receber, processar, painel;
+let moto, sqs, receber, processar, painel, vigia;
 
 before(async () => {
   moto = spawn("moto_server", ["-H", "127.0.0.1", "-p", String(PORTA)], { stdio: "ignore" });
@@ -32,6 +32,7 @@ before(async () => {
   receber = (await import("../dist/receber/index.mjs")).handler;
   processar = (await import("../dist/processar/index.mjs")).handler;
   painel = (await import("../dist/painel/index.mjs")).handler;
+  vigia = (await import("../dist/vigia/index.mjs")).handler;
 });
 after(() => { moto.kill(); discord.close(); });
 
@@ -138,4 +139,37 @@ test("painel: página com CSP, projeto novo, token e bloqueio por tentativas", a
   const acessos = (await admin("GET", "/api/acessos")).corpo;
   assert.ok(acessos.some((a) => a.tipo === "bloqueado" && a.rede === "10.9.x.x"));
   assert.doesNotMatch(JSON.stringify(acessos), /10\.9\.9\.9/);
+});
+
+test("vigia: avisa quando quebra e quando volta, uma vez cada, e ignora o que não respondeu", async () => {
+  const original = globalThis.fetch, fora = new Set(), falhando = new Set(), mudos = new Set();
+  let pedidos = 0;
+  globalThis.fetch = async (url, opcoes) => {
+    const u = String(url);
+    if (u.startsWith("http://127.0.0.1")) return original(url, opcoes);
+    if (u.includes("/badge.svg")) {
+      if ([...mudos].some((m) => u.includes(m))) return new Response("", { status: 503 });
+      return new Response(`<svg><title>Testes - ${[...falhando].some((f) => u.includes(f)) ? "failing" : "passing"}</title></svg>`);
+    }
+    if ([...fora].some((f) => u.endsWith(f))) { pedidos++; return new Response("", { status: 404 }); }
+    return new Response("ok");
+  };
+  const rodar = async () => { avisos.length = 0; const r = await vigia({ pausa: 1 }); return { ...r, textos: avisos.map((a) => a.texto).join("\n") }; };
+  try {
+    assert.equal((await rodar()).textos, "");
+    fora.add("/kv-raft/"); falhando.add("/cora/actions/workflows/ci.yml");
+    const quebrou = await rodar();
+    assert.match(quebrou.textos, /Site fora do ar:\*\* KV Raft/);
+    assert.match(quebrou.textos, /Falhou no GitHub:\*\* cora, ci/);
+    assert.equal(pedidos, 3);
+    assert.ok(avisos.every((a) => a.assinatura));
+    assert.equal((await rodar()).textos, "");
+    mudos.add("/cora/actions/workflows/ci.yml");
+    assert.deepEqual((await rodar()).falhando.sort(), ["fluxo cora/ci", "site KV Raft"]);
+    mudos.clear(); falhando.clear(); fora.clear();
+    const voltou = await rodar();
+    assert.match(voltou.textos, /Voltou ao normal:\*\* KV Raft/);
+    assert.match(voltou.textos, /Voltou ao normal:\*\* cora, ci/);
+    assert.deepEqual(voltou.falhando, []);
+  } finally { globalThis.fetch = original; }
 });

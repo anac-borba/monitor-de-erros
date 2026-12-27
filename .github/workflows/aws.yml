@@ -30,7 +30,7 @@ jobs:
           aws-region: ${{ vars.AWS_REGIAO || 'us-east-2' }}
       - name: Atualizar o código das funções
         run: |
-          for nome in receber processar painel; do
+          for nome in receber processar painel vigia; do
             (cd "aws/dist/$nome" && zip -q "../$nome.zip" index.mjs)
             aws lambda update-function-code --function-name "monitor-de-erros-$nome" --zip-file "fileb://aws/dist/$nome.zip" --query LastUpdateStatus --output text
             aws lambda wait function-updated-v2 --function-name "monitor-de-erros-$nome"
