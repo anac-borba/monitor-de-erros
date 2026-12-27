@@ -62,11 +62,12 @@ export async function handler({ pausa = 10_000, teste = false }: { pausa?: numbe
   });
   if (teste) linhas.push(`**Vigia ligado:** ${lista.length} itens conferidos, ${Object.keys(falhas).length} com problema`);
   await db.send(new PutCommand({ TableName, Item: { ...Key, falhas, visto_em: agora } }));
+  let aviso = "nada a avisar";
   if (linhas.length) {
     const valores = await segredos("webhook", "segredo-avisos"), enviar = textSender(valores.get("webhook"), valores.get("segredo-avisos"));
-    for (const m of mensagens(linhas)) await enviar(m);
+    for (const m of mensagens(linhas)) aviso = await enviar(m);
   }
-  const resumo = { conferidos: lista.length, semResposta: vistos.filter((v) => v === null).length, falhando: Object.keys(falhas) };
+  const resumo = { conferidos: lista.length, semResposta: vistos.filter((v) => v === null).length, falhando: Object.keys(falhas), aviso };
   console.log(resumo);
   return resumo;
 }
