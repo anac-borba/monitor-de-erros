@@ -117,6 +117,15 @@ test("recusa entrada inválida e responde à verificação do navegador", async 
   assert.equal((await enviar({ stack: "x" }, { ip: "10.2.0.2" })).statusCode, 400);
 });
 
+test("aceita todos os sites da lista, cada um uma vez só, e só do endereço deles", async () => {
+  const { PROJETOS } = await import("../src/projetos.ts"), nomes = (await admin("GET", "/api/projects")).corpo;
+  assert.equal(new Set(PROJETOS.map(([, chave]) => chave)).size, PROJETOS.length);
+  for (const [nome, chave] of PROJETOS) {
+    assert.equal(nomes.filter((p) => p.key === chave).length, 1, nome);
+    assert.equal((await receber(pedido("POST", `/api/${chave}/events`, { corpo: { stack: "x" }, ip: "10.5.0.1" }))).statusCode, 400, nome);
+  }
+});
+
 test("limita os envios por projeto", async () => {
   let r;
   for (let i = 0; i < 130; i++) r = await enviar({ stack: "x" }, { ip: `10.3.0.${i}` });

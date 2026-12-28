@@ -14,7 +14,7 @@ export const SITES: Array<[string, string]> = [
   ["Monitor de Erros (demonstração)", "https://anac-borba.github.io/monitor-de-erros/"],
   ["Corpora", "https://anac-borba.github.io/Corpora/"],
   ["Dozy", "https://anac-borba.github.io/Dozy/"],
-  ["Monitor de Erros no Render", "https://monitor-de-erros.onrender.com/healthz"],
+  ["Monitor de Erros na AWS", "https://81a0hhino9.execute-api.us-east-2.amazonaws.com/"],
 ];
 
 export const FLUXOS: Record<string, string[]> = {

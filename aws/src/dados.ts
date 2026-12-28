@@ -5,6 +5,7 @@ import { rede, type Tipo } from "../../src/acessos.ts";
 import type { PreparedEvent } from "../../src/evento.ts";
 import type { Alert } from "../../src/store.ts";
 import { parseUA } from "../../src/useragent.ts";
+import { ORIGEM, PROJETOS } from "./projetos.ts";
 
 const HORA = 3_600_000;
 const DIA = 24 * HORA;
@@ -26,8 +27,9 @@ export type Situacao = "unresolved" | "resolved" | "ignored";
 
 export const idDe = (texto: string) => parseInt(createHash("sha256").update(texto).digest("hex").slice(0, 12), 16);
 
-const fixos: Projeto[] = (process.env.PROJETOS ?? "").split(";").map((p) => p.split("|").map((x) => x.trim()))
-  .filter(([name, , key]) => name && key).map(([name, origin, key]) => ({ id: idDe(key!), name: name!, key: key!, origin: origin || null }));
+const configurados = (process.env.PROJETOS ?? "").split(";").map((p) => p.split("|").map((x) => x.trim())).filter(([name, , key]) => name && key);
+const fixos: Projeto[] = [...new Map([...configurados, ...PROJETOS.map(([name, key]) => [name, ORIGEM, key])]
+  .map(([name, origin, key]) => [key!, { id: idDe(key!), name: name!, key: key!, origin: origin || null }])).values()];
 
 async function todos(input: Omit<QueryCommandInput, "TableName">, maximo = Infinity): Promise<any[]> {
   const itens: any[] = [];
@@ -48,7 +50,7 @@ export async function projetoPorChave(key: string): Promise<Projeto | undefined>
 
 export async function listarProjetos() {
   const criados = await todos({ KeyConditionExpression: "pk = :p", ExpressionAttributeValues: { ":p": "PROJETOS" } });
-  return Promise.all([...fixos, ...(criados as Projeto[])].map(async ({ id, name, key, origin }) => {
+  return Promise.all([...fixos, ...(criados as Projeto[]).filter((c) => !fixos.some((f) => f.key === c.key))].map(async ({ id, name, key, origin }) => {
     const abertos = await db.send(new QueryCommand({ TableName, IndexName: "por-situacao", Select: "COUNT",
       KeyConditionExpression: "gpk = :g", ExpressionAttributeValues: { ":g": `P#${id}#unresolved` } }));
     return { id, name, key, origin, open: abertos.Count ?? 0 };

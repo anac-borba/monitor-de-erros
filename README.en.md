@@ -18,9 +18,9 @@ When a site breaks in someone's browser, its author usually never finds out. The
 
 ## Live, watching my portfolio
 
-My [portfolio](https://anac-borba.github.io) reports to the [AWS version](aws/README.md). My other projects use the server version, which runs on [Render](https://render.com) (free plan, using the [`Dockerfile`](Dockerfile) and [`render.yaml`](render.yaml)) and receives real errors from the public pages of ten projects, which use the SDK's private mode (`private: true`: error type, message without quoted text and code location only). The `PROJETOS` variable creates the project with a fixed key at startup, and each new error arrives right away through the Discord webhook.
+My sites report to the [AWS version](aws/README.md), which keeps the history and alerts on Discord. There are thirteen of them, listed in [`aws/src/projetos.ts`](aws/src/projetos.ts). Almost all pages use the SDK's private mode (`private: true`): only the error type, the message without quoted parts and the code location are sent.
 
-On the free plan the service sleeps after 15 idle minutes and its disk is wiped on restart, so the dashboard only keeps what arrived since it last woke up. The Discord alerts stay.
+Until 2026-12-28, ten of them used the server version on [Render](https://render.com)'s free plan, which sleeps after 15 idle minutes and wipes its disk on restart. It is still available for anyone who wants a single service, using the [`Dockerfile`](Dockerfile) and [`render.yaml`](render.yaml).
 
 ## What it does
 
@@ -76,4 +76,4 @@ MIT license.
 
 ## AWS version
 
-[`aws/`](aws/README.md) (Portuguese) has a serverless version with API Gateway, SQS, Lambda and DynamoDB, reusing the same grouping, scrubbing, panel and SDK. It was deployed to my AWS account on 2026-12-25 and receives errors from my portfolio ([screenshots](aws/README.md#no-ar)). My other projects still report to the Render version.
+[`aws/`](aws/README.md) (Portuguese) has a serverless version with API Gateway, SQS, Lambda and DynamoDB, reusing the same grouping, scrubbing, panel and SDK. It was deployed to my AWS account on 2026-12-25 and receives errors from all my sites ([screenshots](aws/README.md#no-ar)).

@@ -10,6 +10,6 @@ if (!destino || !/^[A-Za-z0-9_-]{6,64}$/.test(chave ?? "")) {
 const sdk = readFileSync(new URL("../sdk/monitor.js", import.meta.url), "utf8").trimEnd();
 writeFileSync(destino, `${sdk}
 if (location.hostname === "anac-borba.github.io") {
-  Monitor.init({ endpoint: "https://monitor-de-erros.onrender.com/api/${chave}/events", private: true });
+  Monitor.init({ endpoint: "https://81a0hhino9.execute-api.us-east-2.amazonaws.com/api/${chave}/events", private: true });
 }
 `);
