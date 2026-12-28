@@ -12,7 +12,7 @@ Object.assign(process.env, { AWS_ENDPOINT_URL: `http://127.0.0.1:${PORTA}`, AWS_
 
 const avisos = [];
 const discord = createServer((req, res) => { let s = ""; req.on("data", (c) => (s += c)).on("end", () => { avisos.push({ texto: JSON.parse(s).text, assinatura: req.headers["x-monitor-signature"] }); res.end(); }); });
-let moto, sqs, receber, processar, painel, vigia;
+let moto, sqs, receber, processar, painel, vigia, exportar;
 
 before(async () => {
   moto = spawn("moto_server", ["-H", "127.0.0.1", "-p", String(PORTA)], { stdio: "ignore" });
@@ -33,6 +33,7 @@ before(async () => {
   processar = (await import("../dist/processar/index.mjs")).handler;
   painel = (await import("../dist/painel/index.mjs")).handler;
   vigia = (await import("../dist/vigia/index.mjs")).handler;
+  exportar = (await import("../dist/exportar/index.mjs")).handler;
 });
 after(() => { moto.kill(); discord.close(); });
 
@@ -124,6 +125,19 @@ test("aceita todos os sites da lista, cada um uma vez só, e só do endereço de
     assert.equal(nomes.filter((p) => p.key === chave).length, 1, nome);
     assert.equal((await receber(pedido("POST", `/api/${chave}/events`, { corpo: { stack: "x" }, ip: "10.5.0.1" }))).statusCode, 400, nome);
   }
+});
+
+test("a exportação leva contagens e datas, sem mensagem, endereço nem código", async () => {
+  const mandar = (corpo) => receber(pedido("POST", "/api/espiral/events", { corpo, ip: "10.6.0.1" }));
+  await mandar(erro({ message: "segredo da maria", url: "https://anac-borba.github.io/Espiral/?q=particular" }));
+  await mandar(erro({ message: "segredo da maria" }));
+  await mandar(erro({ type: "joana@exemplo.com caiu" }));
+  await esvaziar();
+  const r = await exportar(), daEspiral = r.erros.filter((e) => e.site === "espiral");
+  assert.deepEqual(daEspiral.map((e) => [e.tipo, e.vezes, e.situacao]).sort(), [["Outro", 1, "aberto"], ["TypeError", 2, "aberto"]]);
+  assert.equal(r.projetos.find((p) => p.site === "espiral").erros, 2);
+  assert.equal(r.projetos.find((p) => p.site === "kv-raft-demo").erros, 0);
+  assert.doesNotMatch(JSON.stringify(r), /segredo|maria|joana|particular|pagar|app\.js/);
 });
 
 test("limita os envios por projeto", async () => {

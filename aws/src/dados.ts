@@ -137,6 +137,9 @@ export async function listarProblemas(projectId: number, status: string, q: stri
       regressed: !!i.regressed_at && i.status === "unresolved" }));
 }
 
+export const listarPorSituacao = (projectId: number, status: Situacao) =>
+  todos({ IndexName: "por-situacao", KeyConditionExpression: "gpk = :g", ExpressionAttributeValues: { ":g": `P#${projectId}#${status}` } });
+
 export async function verProblema(id: number) {
   const issue = (await db.send(new GetCommand({ TableName, Key: chaveMeta(id) }))).Item;
   if (!issue) return null;

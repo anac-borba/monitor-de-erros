@@ -4,6 +4,8 @@ Description: Deixa o GitHub Actions publicar o monitor sem guardar chave da AWS
 Parameters:
   Repositorio: { Type: String, Default: anac-borba/monitor-de-erros }
   RepositorioComIds: { Type: String, Default: anac-borba@231784444/monitor-de-erros@1507325033 }
+  Armazem: { Type: String, Default: anac-borba/armazem-de-dados }
+  ArmazemComIds: { Type: String, Default: anac-borba@231784444/armazem-de-dados@1512614846 }
 
 Resources:
   GitHub:
@@ -40,8 +42,38 @@ Resources:
                   - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:monitor-de-erros-processar
                   - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:monitor-de-erros-painel
                   - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:monitor-de-erros-vigia
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:monitor-de-erros-exportar
+
+  LerErros:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: monitor-de-erros-ler
+      Description: O Armazem de Dados chama so a funcao que exporta contagens
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHub }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${Armazem}:ref:refs/heads/main
+                  - !Sub repo:${ArmazemComIds}:ref:refs/heads/main
+      Policies:
+        - PolicyName: exportar-contagens
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:monitor-de-erros-exportar
 
 Outputs:
   Papel:
     Description: Valor da variavel AWS_PAPEL no GitHub
     Value: !GetAtt Publicar.Arn
+  PapelDoArmazem:
+    Description: Valor da variavel MONITOR_PAPEL no repositorio do Armazem
+    Value: !GetAtt LerErros.Arn

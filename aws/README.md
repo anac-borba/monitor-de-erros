@@ -76,6 +76,20 @@ aws lambda invoke --function-name monitor-de-erros-vigia --cli-read-timeout 160 
   --cli-binary-format raw-in-base64-out --payload '{"teste":true}' /tmp/vigia.json && cat /tmp/vigia.json
 ```
 
+## Backup
+
+A tabela tem recuperação para qualquer segundo dos últimos 35 dias e proteção contra ser apagada. A cobrança é pelo tamanho da tabela, na faixa de US$ 0,20 por GB ao mês, e hoje ela tem poucos MB.
+
+Backup que nunca foi restaurado é só uma esperança. [`testar-backup.sh`](testar-backup.sh) restaura numa tabela separada, compara a quantidade de erros, mostra quanto tempo levou e apaga a cópia:
+
+```bash
+./aws/testar-backup.sh
+```
+
+## Dados para o Armazém
+
+A função `exportar` devolve contagens e datas dos erros de cada site para o [Armazém de Dados](https://github.com/anac-borba/armazem-de-dados). A mensagem, o endereço e o código do erro não saem, e um tipo de erro fora do padrão vira "Outro". Ela não tem endereço na internet: só o fluxo do Armazém, no ramo principal, assume o papel `monitor-de-erros-ler`, que só pode chamar essa função. Nenhuma chave fica guardada no GitHub.
+
 ## Publicar
 
 No CloudShell da AWS, na região do seu projeto:
@@ -98,13 +112,13 @@ Opcionais, também no Parameter Store: `/monitor-de-erros/webhook` (Discord ou S
 
 ### Atualizar pelo GitHub, sem guardar chave da AWS
 
-`github.yaml` cria um papel que só o ambiente `aws` deste repositório pode assumir, e que só troca o código das quatro funções:
+`github.yaml` cria um papel que só o ambiente `aws` deste repositório pode assumir, e que só troca o código das funções:
 
 ```bash
 aws cloudformation deploy --stack-name monitor-de-erros-github --template-file github.yaml --capabilities CAPABILITY_NAMED_IAM
 ```
 
-Copie a saída `Papel` para a variável `AWS_PAPEL` do repositório, coloque a região em `AWS_REGIAO` e rode o workflow **Publicar na AWS**. Mudanças no `template.yaml` continuam sendo publicadas com `sam deploy`.
+Copie a saída `Papel` para a variável `AWS_PAPEL` do repositório, coloque a região em `AWS_REGIAO` e rode o workflow **Publicar na AWS**. No fim, [`conferir.mjs`](conferir.mjs) testa se a API no ar aceita cada site da lista. Mudanças no `template.yaml` ou no `github.yaml` são publicadas no CloudShell com `./aws/publicar.sh`, que mantém os parâmetros anteriores.
 
 ## Testes
 
@@ -113,7 +127,7 @@ pip install 'moto[server,dynamodb,sqs,ssm]'
 npm run aws:testar
 ```
 
-Dez testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, mensagem repetida, regressão, pico, limites, painel e vigia.
+Onze testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, mensagem repetida, regressão, pico, limites, painel, vigia e exportação.
 
 ## Limites
 

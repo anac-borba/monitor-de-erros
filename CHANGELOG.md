@@ -11,6 +11,8 @@ Todas as versões do projeto, da mais nova para a mais antiga.
 - **Privacidade:** o rastro de cliques não leva mais o que a pessoa digitou num campo.
 - Vigia na AWS: de hora em hora, confere se os sites abrem e se algum fluxo do GitHub falhou, e avisa quando quebra e quando volta.
 - Todos os sites passam a enviar para a AWS, e a lista deles fica em `aws/src/projetos.ts`.
+- Backup contínuo do banco na AWS, com um teste de restauração, e proteção contra apagar a tabela.
+- Exportação de contagens para o Armazém de Dados, sem o texto dos erros e sem chave guardada.
 - Modo privado no SDK (`private: true`), para sites que prometem não mandar nada do que a pessoa faz: sem cliques, sem identificação e sem os trechos entre aspas da mensagem.
 - Dez projetos novos ligados ao monitor, além do portfólio.
 - **Segurança:** um endereço malformado (`GET //`) derrubava o servidor inteiro. Agora recebe 404, e um teste manda oito variações.

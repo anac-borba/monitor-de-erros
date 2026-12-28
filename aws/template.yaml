@@ -49,6 +49,8 @@ Resources:
           Projection: { ProjectionType: ALL }
       TimeToLiveSpecification: { AttributeName: expira, Enabled: true }
       SSESpecification: { SSEEnabled: false }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true, RecoveryPeriodInDays: 35 }
+      DeletionProtectionEnabled: true
 
   Fila:
     Type: AWS::SQS::Queue
@@ -90,6 +92,9 @@ Resources:
   RegistrosVigia:
     Type: AWS::Logs::LogGroup
     Properties: { LogGroupName: /aws/lambda/monitor-de-erros-vigia, RetentionInDays: 14 }
+  RegistrosExportar:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /aws/lambda/monitor-de-erros-exportar, RetentionInDays: 14 }
 
   Receber:
     Type: AWS::Serverless::Function
@@ -184,6 +189,18 @@ Resources:
         DeHoraEmHora:
           Type: Schedule
           Properties: { Schedule: rate(1 hour), Input: "{}" }
+
+  Exportar:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: monitor-de-erros-exportar
+      Description: Contagens de erros para o Armazem de Dados, sem mensagem nem endereco
+      CodeUri: dist/exportar/
+      Timeout: 30
+      LoggingConfig: { LogGroup: !Ref RegistrosExportar }
+      Policies:
+        - Statement:
+            - { Effect: Allow, Action: "dynamodb:Query", Resource: !Sub "${Tabela.Arn}/index/por-situacao" }
 
   Alarmes:
     Type: AWS::SNS::Topic
