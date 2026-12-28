@@ -35,3 +35,5 @@ jobs:
             aws lambda update-function-code --function-name "monitor-de-erros-$nome" --zip-file "fileb://aws/dist/$nome.zip" --query LastUpdateStatus --output text
             aws lambda wait function-updated-v2 --function-name "monitor-de-erros-$nome"
           done
+      - name: Conferir se a API no ar aceita todos os sites
+        run: node aws/conferir.mjs
