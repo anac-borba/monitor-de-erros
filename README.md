@@ -121,6 +121,8 @@ O SDK também está pronto para o npm em [`sdk-npm/`](sdk-npm), como **monitor-d
 
 ## Segurança
 
+O [modelo de ameaças](docs/ameacas.md) lista o que pode ser atacado, o que responde e o que continua em aberto.
+
 - **Acessos ao painel:** o botão "Acessos" mostra quem entrou e quem errou o token, com navegador, hora e só o começo do IP. Dez tokens errados bloqueiam o endereço por 15 minutos e mandam um aviso ao webhook.
 - **Avisos assinados:** com `ALERT_SECRET`, cada aviso leva `X-Monitor-Timestamp` e `X-Monitor-Signature`, o HMAC-SHA256 de `hora.corpo`. Quem recebe usa `conferir`, de [`src/assinatura.ts`](src/assinatura.ts), sobre o corpo cru. Avisos com mais de 5 minutos são recusados. O Discord ignora esses cabeçalhos; eles servem para um servidor seu.
 
