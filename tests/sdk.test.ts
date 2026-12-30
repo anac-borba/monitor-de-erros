@@ -68,3 +68,11 @@ test("modo normal: o clique num campo não leva o que foi digitado", () => {
   assert.match(p.enviados[0]!, /input#ok “Enviar”/);
   assert.ok(p.ultimo().user);
 });
+
+test("modo normal: o endereço vai sem o que vem depois do #", () => {
+  const p = pagina({});
+  p.ouvintes.error!({ error: new Error("a") });
+  assert.equal(p.ultimo().url, "https://site.com/app/?nome=Maria");
+  p.ouvintes.error!({ message: "b", filename: "x.js", lineno: 1, colno: 1 });
+  assert.equal(p.ultimo().url, "https://site.com/app/?nome=Maria");
+});

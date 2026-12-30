@@ -37,6 +37,8 @@
       stack: String(p.stack || "").split("\n").filter(function (l) { return /^\s*at .*:\d+:\d+\)?$|^[^\s"']*@\S+:\d+:\d+$/.test(l); }).join("\n") };
   }
 
+  function pageAddress() { return location.href.split("#")[0]; }
+
   function send(payload) {
     if (/^ResizeObserver loop/.test(payload.message)) return;
     if (cfg && cfg.private) payload = onlyTechnical(payload);
@@ -53,7 +55,7 @@
 
   function capture(err, tags) {
     var e = err instanceof Error ? err : new Error(cfg && cfg.private ? "valor que não é um erro (" + typeof err + ")" : typeof err === "string" ? err : safe(err));
-    send({ type: e.name || "Error", message: String(e.message || e), stack: e.stack || "", url: location.href,
+    send({ type: e.name || "Error", message: String(e.message || e), stack: e.stack || "", url: pageAddress(),
       release: cfg && cfg.release, user: visitor(), breadcrumbs: crumbs.slice(), tags: tags || {} });
   }
 
@@ -99,7 +101,7 @@
     global.addEventListener("error", function (ev) {
       if (ev.error) capture(ev.error);
       else if (ev.message) send({ type: "Error", message: ev.message, stack: ev.filename ? "at (" + ev.filename + ":" + ev.lineno + ":" + ev.colno + ")" : "",
-        url: location.href, release: cfg.release, user: visitor(), breadcrumbs: crumbs.slice() });
+        url: pageAddress(), release: cfg.release, user: visitor(), breadcrumbs: crumbs.slice() });
     });
     global.addEventListener("unhandledrejection", function (ev) {
       var r = ev.reason;
