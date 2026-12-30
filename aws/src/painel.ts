@@ -5,14 +5,17 @@ import { panelPolicy } from "../../src/politica.ts";
 import { anotarAcesso, anotarFalha, criarProjeto, espera, listarAcessos, listarProblemas, listarProjetos, mudarSituacao, verProblema, type Situacao } from "./dados.ts";
 import { corpoDe, responder, type Pedido } from "./http.ts";
 import { segredos } from "./segredos.ts";
+import { situacao } from "./situacao.ts";
 
 declare const PAINEL_HTML: string;
 declare const SDK_JS: string;
+declare const SITUACAO_HTML: string;
 
 const SITUACOES: Record<string, Situacao> = { resolve: "resolved", ignore: "ignored", reopen: "unresolved" };
 const resumo = (s: string) => createHash("sha256").update(s).digest();
 const paginas: Record<string, [string, string, Record<string, string>]> = {
   "/": [PAINEL_HTML, "text/html; charset=utf-8", { "Content-Security-Policy": panelPolicy(PAINEL_HTML), "Referrer-Policy": "no-referrer" }],
+  "/situacao": [SITUACAO_HTML, "text/html; charset=utf-8", { "Content-Security-Policy": panelPolicy(SITUACAO_HTML), "Referrer-Policy": "no-referrer" }],
   "/sdk.js": [SDK_JS, "text/javascript; charset=utf-8", {}],
 };
 
@@ -23,6 +26,7 @@ export async function handler(pedido: Pedido) {
     const [body, tipo, extra] = pagina;
     return { statusCode: 200, headers: { "Content-Type": tipo, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", ...extra }, body };
   }
+  if (method === "GET" && caminho === "/situacao.json") return responder(200, await situacao(), { "Cache-Control": "public, max-age=300" });
   if (!caminho.startsWith("/api/")) return responder(404, { error: "não encontrado" });
 
   const valores = await segredos("token", "webhook", "segredo-avisos"), token = valores.get("token");
@@ -65,6 +69,5 @@ export async function handler(pedido: Pedido) {
   }
   const mudar = caminho.match(/^\/api\/issues\/(\d+)\/(resolve|ignore|reopen)$/);
   if (method === "POST" && mudar) return await mudarSituacao(Number(mudar[1]), SITUACOES[mudar[2]!]!) ? responder(200, { ok: true }) : responder(404, { error: "não encontrado" });
-  if (/\/sourcemaps$/.test(caminho)) return responder(501, { error: "a versão da AWS ainda não recebe source maps" });
   return responder(404, { error: "não encontrado" });
 }

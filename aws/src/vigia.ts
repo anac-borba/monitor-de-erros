@@ -7,6 +7,9 @@ import { FLUXOS, SITES } from "./vigiados.ts";
 const Key = { pk: "VIGIA", sk: "ESTADO" }, TableName = process.env.TABELA!;
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const LIMITE = 1800;
+const GUARDAR_DIAS = 90;
+
+export interface Dia { n: number; f: Record<string, number> }
 
 interface Alvo { id: string; titulo: string; texto: string; link: string; ver: () => Promise<boolean | null> }
 
@@ -49,9 +52,16 @@ function mensagens(linhas: string[]): string[] {
   return partes;
 }
 
+/** Conta, por dia, quantas conferências houve e em quantas cada site estava fora. */
+export function somarDia(dias: Record<string, Dia> = {}, agora: number, fora: string[]): Record<string, Dia> {
+  const hoje = new Date(agora).toISOString().slice(0, 10), corte = new Date(agora - (GUARDAR_DIAS - 1) * 86_400_000).toISOString().slice(0, 10);
+  const { n, f } = dias[hoje] ?? { n: 0, f: {} };
+  return { ...Object.fromEntries(Object.entries(dias).filter(([d]) => d >= corte)), [hoje]: { n: n + 1, f: { ...f, ...Object.fromEntries(fora.map((s) => [s, (f[s] ?? 0) + 1])) } } };
+}
+
 export async function handler({ pausa = 10_000, teste = false }: { pausa?: number; teste?: boolean } = {}) {
   const agora = Date.now(), lista = alvos(pausa);
-  const antes: Record<string, number> = (await db.send(new GetCommand({ TableName, Key, ConsistentRead: true }))).Item?.falhas ?? {};
+  const estado = (await db.send(new GetCommand({ TableName, Key, ConsistentRead: true }))).Item, antes: Record<string, number> = estado?.falhas ?? {};
   const vistos = await Promise.all(lista.map((a) => a.ver()));
   const falhas: Record<string, number> = {}, linhas: string[] = [];
   lista.forEach((a, i) => {
@@ -61,7 +71,7 @@ export async function handler({ pausa = 10_000, teste = false }: { pausa?: numbe
     if (ok === true && desde) linhas.push(`**Voltou ao normal:** ${a.texto}, depois de ${duracao(agora - desde)}`);
   });
   if (teste) linhas.push(`**Vigia ligado:** ${lista.length} itens conferidos, ${Object.keys(falhas).length} com problema`);
-  await db.send(new PutCommand({ TableName, Item: { ...Key, falhas, visto_em: agora } }));
+  await db.send(new PutCommand({ TableName, Item: { ...Key, falhas, visto_em: agora, dias: somarDia(estado?.dias, agora, lista.filter((a) => falhas[a.id] && a.id.startsWith("site ")).map((a) => a.texto)) } }));
   let aviso = "nada a avisar";
   if (linhas.length) {
     const valores = await segredos("webhook", "segredo-avisos"), enviar = textSender(valores.get("webhook"), valores.get("segredo-avisos"));

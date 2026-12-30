@@ -5,6 +5,7 @@ import { rede, type Tipo } from "../../src/acessos.ts";
 import type { PreparedEvent } from "../../src/evento.ts";
 import type { Alert } from "../../src/store.ts";
 import { parseUA } from "../../src/useragent.ts";
+import { faixa, percentil, type Medida, type Velocidade } from "../../src/velocidade.ts";
 import { ORIGEM, PROJETOS } from "./projetos.ts";
 
 const HORA = 3_600_000;
@@ -22,7 +23,8 @@ const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions
 const validade = (t: number, prazo: number) => Math.floor((t + prazo) / 1000);
 
 export interface Projeto { id: number; name: string; key: string; origin: string | null }
-export interface Mensagem { id: string; projeto: { id: number; name: string }; issueId: number; ev: PreparedEvent }
+export interface Mensagem { id: string; projeto: { id: number; name: string; origin?: string | null }; issueId: number; ev: PreparedEvent }
+export interface Visita { id: string; projeto: { id: number }; ts: number; velocidade: Velocidade }
 export type Situacao = "unresolved" | "resolved" | "ignored";
 
 export const idDe = (texto: string) => parseInt(createHash("sha256").update(texto).digest("hex").slice(0, 12), 16);
@@ -162,6 +164,37 @@ export async function mudarSituacao(id: number, status: Situacao, agora = Date.n
     ExpressionAttributeValues: { ":s": status, ":g": `P#${issue.project_id}#${status}`, ":r": resolvido ? issue.last_release : null, ":t": resolvido ? agora : null, ":um": 1 } }));
   return true;
 }
+
+const dia = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+export async function registrarVisita({ id, projeto, ts, velocidade }: Visita): Promise<void> {
+  const faixas = Object.entries(velocidade).map(([m, v]) => `${m}_${faixa(m as Medida, v)}`);
+  try {
+    await db.send(new TransactWriteCommand({ TransactItems: [
+      { Put: { TableName, Item: { pk: `M#${id}`, sk: "M", expira: validade(ts, DIA) }, ConditionExpression: "attribute_not_exists(pk)" } },
+      { Update: { TableName, Key: { pk: `V#${projeto.id}`, sk: dia(ts) }, UpdateExpression: `ADD ${faixas.map((_, i) => `#f${i} :um`).join(", ")} SET expira = :e`,
+        ExpressionAttributeNames: Object.fromEntries(faixas.map((f, i) => [`#f${i}`, f])), ExpressionAttributeValues: { ":um": 1, ":e": validade(ts, GUARDAR_DIAS * DIA) } } },
+    ] }));
+  } catch (e: any) {
+    if (e.name !== "TransactionCanceledException" || e.CancellationReasons?.[0]?.Code !== "ConditionalCheckFailed") throw e;
+  }
+}
+
+export async function velocidades(dias: number, agora = Date.now()) {
+  return Promise.all(fixos.map(async ({ id, key }) => {
+    const itens = await todos({ KeyConditionExpression: "pk = :p AND sk >= :d", ExpressionAttributeValues: { ":p": `V#${id}`, ":d": dia(agora - dias * DIA) } });
+    const juntas = new Map<Medida, Map<number, number>>();
+    for (const item of itens) for (const [campo, n] of Object.entries(item)) {
+      const [, m, f] = campo.match(/^(lcp|inp|ttfb|cls)_(\d+)$/) ?? [];
+      if (!m) continue;
+      const faixas = juntas.get(m as Medida) ?? new Map<number, number>();
+      juntas.set(m as Medida, faixas.set(Number(f), (faixas.get(Number(f)) ?? 0) + Number(n)));
+    }
+    return { chave: key, medidas: Object.fromEntries([...juntas].map(([m, f]) => [m, percentil(m, f)])) as Partial<Record<Medida, { valor: number; visitas: number }>> };
+  }));
+}
+
+export const estadoDoVigia = async () => (await db.send(new GetCommand({ TableName, Key: { pk: "VIGIA", sk: "ESTADO" } }))).Item;
 
 const chaveFalha = (ip: string) => ({ pk: "FALHAS", sk: createHash("sha256").update(ip).digest("hex").slice(0, 24) });
 

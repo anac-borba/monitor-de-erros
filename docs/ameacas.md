@@ -35,6 +35,8 @@ flowchart LR
 | R | Entrar no painel e não deixar rastro | Registro de cada entrada, recusa e bloqueio | `acessos.test.ts` |
 | I | Dado pessoal dentro da mensagem | No modo privado, o navegador já corta o que está entre aspas. O servidor limpa e-mail, CPF, cartão e tokens | `core.test.ts`, `sdk.test.ts` |
 | I | A exportação para o Armazém levar texto | Ela só devolve contagens e datas, e um tipo de erro fora do padrão vira "Outro" | `fluxo.test.mjs` |
+| E | Fazer o servidor abrir um endereço interno pelo caminho de um erro | O código original só é baixado do endereço cadastrado no projeto, sem usuário no endereço e sem redirecionamento | `fluxo.test.mjs` |
+| I | A página aberta mostrar mais do que devia | Ela só leva nome, endereço, disponibilidade e velocidade somada, com 20 visitas ou mais | `fluxo.test.mjs` |
 | D | Enviar milhões de erros para gerar custo | Limite de 20 pedidos por segundo na entrada, corpo de no máximo 64 KB e no máximo 100 eventos por erro | `fluxo.test.mjs` |
 | D | Apagar o banco por engano | Proteção contra apagar e volta a qualquer segundo dos últimos 35 dias | `testar-backup.sh` |
 | E | Um fluxo do GitHub fazer mais do que devia | Um papel só troca o código das funções, e o outro só chama a exportação. Os dois valem para um repositório e um ramo | `github.yaml` |
@@ -42,6 +44,7 @@ flowchart LR
 ## O que continua em aberto
 
 - **Erros falsos.** Alguém pode encher um projeto de lixo dentro do limite. O estrago é uma lista poluída.
+- **Velocidade falsa.** A chave é pública, então alguém pode enviar números inventados e estragar a média de um site.
 - **Uma pessoa só com o token.** Não há contas separadas nem segundo fator no painel.
 - **Limpeza por padrões.** Um nome próprio fora de aspas, num site sem o modo privado, passa.
 - **O limite vale por cópia da função.** Com várias cópias ligadas, passa mais do que o número configurado, até o teto da entrada.

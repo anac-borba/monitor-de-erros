@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Situação dos sites</title>
+<meta name="description" content="Se cada site da Ana Clara Alcântara está no ar, os últimos 90 dias e a velocidade de quem visitou.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#F6F6F4;--panel:#fff;--line:#E4E4E0;--ink:#17181A;--muted:#5F6267;--ok:#2F9E44;--okt:#1F7A33;--mau:#C92A2A;--meio:#E08A00;--vazio:#E3E3DF;--acc:#BF3F0A}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:56px 24px 72px}
+h1{font-size:32px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.resumo{margin:0 0 32px;color:var(--muted)}
+a{color:inherit;text-decoration-color:#B9B9B3;text-underline-offset:3px}a:hover{text-decoration-color:var(--acc)}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:2px}
+ul{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+li{padding:18px 20px;border-top:1px solid var(--line)}li:first-child{border-top:0}
+.topo{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.nome{font-weight:600}.estado{flex:none;font-size:14px;font-weight:500}
+.estado.sim{color:var(--okt)}.estado.nao{color:var(--mau)}.estado.sem{color:var(--muted)}
+.barras{display:flex;gap:2px;height:26px;margin:12px 0 8px}
+.barras i{flex:1;border-radius:1px;background:var(--vazio)}.barras .b{background:var(--ok)}.barras .m{background:var(--meio)}.barras .r{background:var(--mau)}
+.pe{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;font-size:13.5px;color:var(--muted)}
+.notas{margin:28px 0 0;font-size:14px;color:var(--muted);max-width:65ch}.notas p{margin:0 0 8px}
+@media(max-width:560px){main{padding:36px 16px 56px}h1{font-size:27px}li{padding:16px}.barras{gap:1px}}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="titulo">Situação dos sites</h1>
+  <p class="resumo" id="resumo" role="status">Carregando.</p>
+  <ul id="lista" hidden></ul>
+  <div class="notas">
+    <p>Cada barra é um dia dos últimos 90. Cinza é dia sem conferência.</p>
+    <p>Uma função na AWS abre cada site de hora em hora. Só conta como fora do ar depois de três tentativas. Uma queda que começa e termina entre duas conferências não aparece.</p>
+    <p>A velocidade é o tempo até o maior elemento aparecer, em três de cada quatro visitas dos últimos 28 dias. Só aparece com 20 visitas ou mais, e nenhuma visita é guardada.</p>
+    <p><a href="https://github.com/anac-borba/monitor-de-erros">Código no GitHub</a></p>
+  </div>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto != null) e.textContent = texto; return e; };
+const numero = (n, casas) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
+const quando = (t) => new Date(t).toLocaleString('pt-BR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const cor = (v) => (v === null ? '' : v === 100 ? 'b' : v >= 95 ? 'm' : 'r');
+
+function linha(s) {
+  const li = el('li'), topo = el('div', 'topo'), a = el('a', 'nome', s.nome), barras = el('div', 'barras'), pe = el('div', 'pe');
+  a.href = s.endereco;
+  const estado = s.fora_desde ? ['nao', `Fora do ar desde ${quando(s.fora_desde)}`] : s.no_ar === null ? ['sem', 'Ainda sem histórico'] : ['sim', 'No ar'];
+  topo.append(a, el('span', `estado ${estado[0]}`, estado[1]));
+  barras.setAttribute('role', 'img');
+  barras.setAttribute('aria-label', s.no_ar === null ? 'Sem histórico ainda' : `No ar em ${numero(s.no_ar, 2)}% das conferências`);
+  s.historico.forEach((v, i) => {
+    const b = el('i', cor(v)), d = new Date(Date.now() - (s.historico.length - 1 - i) * 864e5);
+    b.title = `${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' })}: ${v === null ? 'sem conferência' : `no ar em ${numero(v, 1)}%`}`;
+    barras.append(b);
+  });
+  pe.append(el('span', '', s.no_ar === null ? '' : `No ar em ${numero(s.no_ar, 2)}% das conferências`));
+  const v = s.velocidade.lcp;
+  if (v) pe.append(el('span', '', `Aparece em ${numero(v.valor / 1000, 1)} s, em ${numero(v.visitas)} visitas`));
+  li.append(topo, barras, pe);
+  return li;
+}
+
+fetch('/situacao.json').then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then(({ sites, visto_em }) => {
+  const fora = sites.filter((s) => s.fora_desde);
+  $('titulo').textContent = !visto_em ? 'Situação dos sites' : fora.length ? `${fora.length} de ${sites.length} sites fora do ar` : `Os ${sites.length} sites estão no ar`;
+  $('resumo').textContent = visto_em ? `Última conferência em ${quando(visto_em)}.` : 'A primeira conferência ainda não aconteceu.';
+  $('lista').replaceChildren(...[...sites].sort((a, b) => !!b.fora_desde - !!a.fora_desde).map(linha));
+  $('lista').hidden = false;
+}).catch(() => { $('resumo').textContent = 'Não consegui ler a situação agora. Tente de novo em alguns minutos.'; });
+}
+</script>
+</body>
+</html>

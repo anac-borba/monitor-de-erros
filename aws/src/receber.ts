@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { prepareEvent } from "../../src/evento.ts";
 import { RateLimiter } from "../../src/ratelimit.ts";
-import { idDe, projetoPorChave, type Mensagem } from "./dados.ts";
+import { lerVelocidade } from "../../src/velocidade.ts";
+import { idDe, projetoPorChave, type Mensagem, type Visita } from "./dados.ts";
 import { corpoDe, responder, type Pedido } from "./http.ts";
 import { segredos } from "./segredos.ts";
 
@@ -25,13 +26,20 @@ export async function handler(pedido: Pedido) {
   if (Buffer.byteLength(texto) > MAX_CORPO) return responder(413, { error: "evento grande demais" }, CORS);
   let corpo: any;
   try { corpo = JSON.parse(texto); } catch { return responder(400, { error: "JSON inválido" }, CORS); }
+  const enviar = (mensagem: Mensagem | Visita, grupo: string) => sqs.send(new SendMessageCommand({ QueueUrl: process.env.FILA!, MessageBody: JSON.stringify(mensagem), MessageGroupId: grupo, MessageDeduplicationId: mensagem.id }));
+  if (corpo?.kind === "velocidade") {
+    const velocidade = lerVelocidade(corpo);
+    if (!velocidade) return responder(400, { error: "nenhuma medida válida" }, CORS);
+    await enviar({ id: randomUUID(), projeto: { id: projeto.id }, ts: Date.now(), velocidade }, `V${projeto.id}`);
+    return responder(202, { ok: true }, CORS);
+  }
   if (typeof corpo?.message !== "string") return responder(400, { error: "falta a mensagem" }, CORS);
 
   const salt = (await segredos("sal")).get("sal");
   if (!salt) throw new Error("falta o parâmetro /monitor-de-erros/sal");
   const ev = prepareEvent(corpo, { now: Date.now(), salt, origin: projeto.origin, userAgent: pedido.headers["user-agent"] });
   const id = randomUUID(), issueId = idDe(`${projeto.id}|${ev.fp}`);
-  const mensagem: Mensagem = { id, projeto: { id: projeto.id, name: projeto.name }, issueId, ev };
-  await sqs.send(new SendMessageCommand({ QueueUrl: process.env.FILA!, MessageBody: JSON.stringify(mensagem), MessageGroupId: String(issueId), MessageDeduplicationId: id }));
+  const mensagem: Mensagem = { id, projeto: { id: projeto.id, name: projeto.name, origin: projeto.origin }, issueId, ev };
+  await enviar(mensagem, String(issueId));
   return responder(202, { id: issueId }, CORS);
 }

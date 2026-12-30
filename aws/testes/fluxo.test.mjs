@@ -140,6 +140,40 @@ test("a exportação leva contagens e datas, sem mensagem, endereço nem código
   assert.doesNotMatch(JSON.stringify(r), /segredo|maria|joana|particular|pagar|app\.js/);
 });
 
+test("mostra o código original, com o mapa que o próprio site publica", async () => {
+  const { build } = await import("esbuild");
+  const original = globalThis.fetch, pedidos = [];
+  const fonte = "export function cobrar(pedido) {\n  const total = pedido.itens.length;\n  return total;\n}\nglobalThis.cobrar = cobrar;\n";
+  const { outputFiles } = await build({ stdin: { contents: fonte, sourcefile: "src/cobrar.ts", loader: "ts" }, bundle: true, minify: true, sourcemap: true, write: false, outfile: "app.js" });
+  const [mapa, codigo] = outputFiles.map((f) => f.text), col = codigo.indexOf(".length") + 2;
+  globalThis.fetch = async (url, opcoes) => {
+    const u = String(url);
+    if (u.startsWith("http://127.0.0.1")) return original(url, opcoes);
+    pedidos.push(u);
+    if (u === "https://loja.exemplo/app.min.js.map") return new Response(mapa);
+    if (u === "https://loja.exemplo/solto.js") return new Response("const a = 1;\nfunction abrir() {\n  falhar();\n}\n");
+    return new Response("", { status: 404 });
+  };
+  const ver = async (type, stack) => {
+    await enviar(erro({ type, stack }), { ip: "10.7.0.1" });
+    await esvaziar();
+    const p = (await problemas()).find((x) => x.type === type);
+    return { culprit: p.culprit, frame: (await admin("GET", `/api/issues/${p.id}`)).corpo.events[0].frames[0] };
+  };
+  try {
+    const comprimido = await ver("Comprimido", `TypeError: x\n    at o (https://loja.exemplo/app.min.js?v=2:1:${col})`);
+    assert.deepEqual([comprimido.frame.file, comprimido.frame.line], ["src/cobrar.ts", 2]);
+    assert.match(comprimido.frame.context.find((l) => l.n === 2).text, /pedido\.itens\.length/);
+    assert.match(comprimido.culprit, /src\/cobrar\.ts/);
+    const solto = await ver("Solto", "TypeError: x\n    at abrir (https://loja.exemplo/solto.js:3:3)");
+    assert.equal(solto.frame.context.find((l) => l.n === 3).text, "  falhar();");
+    pedidos.length = 0;
+    const deFora = await ver("DeFora", "TypeError: x\n    at y (https://169.254.169.254/latest.js:1:1)\n    at z (https://loja.exemplo.mau.site/app.js:1:1)\n    at w (https://a@loja.exemplo/app.js:1:1)");
+    assert.equal(deFora.frame.context, undefined);
+    assert.deepEqual(pedidos, []);
+  } finally { globalThis.fetch = original; }
+});
+
 test("limita os envios por projeto", async () => {
   let r;
   for (let i = 0; i < 130; i++) r = await enviar({ stack: "x" }, { ip: `10.3.0.${i}` });
@@ -162,6 +196,19 @@ test("painel: página com CSP, projeto novo, token e bloqueio por tentativas", a
   const acessos = (await admin("GET", "/api/acessos")).corpo;
   assert.ok(acessos.some((a) => a.tipo === "bloqueado" && a.rede === "10.9.x.x"));
   assert.doesNotMatch(JSON.stringify(acessos), /10\.9\.9\.9/);
+});
+
+test("velocidade: guarda só faixas por dia e aparece na página de situação com visitas suficientes", async () => {
+  const { DynamoDBDocumentClient, QueryCommand } = await import("@aws-sdk/lib-dynamodb");
+  const mandar = (corpo, i = 0) => receber(pedido("POST", "/api/espiral/events", { corpo: { kind: "velocidade", ...corpo }, ip: `10.8.0.${i}`, headers: { "user-agent": "Mozilla/5.0" } }));
+  assert.equal((await mandar({ lcp: "rápido", inp: -1, cls: 1e9 })).statusCode, 400);
+  for (let i = 0; i < 40; i++) assert.equal((await mandar({ lcp: i < 32 ? 1200 : 5000, cls: 0, nome: "maria" }, i)).statusCode, 202);
+  await esvaziar(true);
+  const { id } = (await admin("GET", "/api/projects")).corpo.find((p) => p.key === "espiral");
+  const { Items } = await DynamoDBDocumentClient.from(new DynamoDBClient({})).send(new QueryCommand({ TableName: "monitor-de-erros", KeyConditionExpression: "pk = :p", ExpressionAttributeValues: { ":p": `V#${id}` } }));
+  assert.equal(Items.length, 1);
+  assert.deepEqual(Object.values(Items[0]).filter((v) => v === 40 || v === 32 || v === 8).sort(), [32, 40, 8]);
+  assert.doesNotMatch(JSON.stringify(Items), /maria|Mozilla|10\.8/);
 });
 
 test("vigia: avisa quando quebra e quando volta, uma vez cada, e ignora o que não respondeu", async () => {
@@ -198,4 +245,20 @@ test("vigia: avisa quando quebra e quando volta, uma vez cada, e ignora o que n�
     assert.equal((await vigia({ pausa: 1, teste: true })).aviso, "enviado");
     assert.match(avisos[0].texto, /Vigia ligado:\*\* 88 itens conferidos, 0 com problema/);
   } finally { globalThis.fetch = original; }
+});
+
+test("situação: página aberta, sem token, com o histórico e a velocidade", async () => {
+  const pagina = await painel(pedido("GET", "/situacao"));
+  assert.equal(pagina.statusCode, 200);
+  assert.match(pagina.headers["Content-Security-Policy"], /script-src 'sha256-/);
+  const r = await painel(pedido("GET", "/situacao.json")), { sites } = JSON.parse(r.body);
+  assert.equal(sites.length, 16);
+  const kv = sites.find((s) => s.nome === "KV Raft"), espiral = sites.find((s) => s.nome === "Espiral");
+  assert.equal(kv.historico.length, 90);
+  assert.ok(kv.no_ar > 0 && kv.no_ar < 100 && kv.historico.at(-1) < 100);
+  assert.deepEqual([kv.fora_desde, espiral.no_ar], [null, 100]);
+  assert.equal(espiral.velocidade.lcp.visitas, 40);
+  assert.ok(espiral.velocidade.lcp.valor >= 1200 && espiral.velocidade.lcp.valor < 1320, String(espiral.velocidade.lcp.valor));
+  assert.deepEqual(kv.velocidade, {});
+  assert.doesNotMatch(r.body, /cora, ci|token|TypeError/);
 });

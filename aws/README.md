@@ -56,9 +56,26 @@ O número da conta e os endereços estão cobertos.
 | Ocorrências por hora | `H#projeto` | `hora#problema` |
 | Mensagem já processada | `M#mensagem` | `M` |
 | Projeto criado no painel | `PROJETOS` | chave |
-| O que o vigia viu na última vez | `VIGIA` | `ESTADO` |
+| O que o vigia viu na última vez, e os últimos 90 dias | `VIGIA` | `ESTADO` |
+| Velocidade de um dia, em faixas | `V#projeto` | dia |
 
 O índice `por-situacao` lista os problemas de um projeto por situação, do mais recente ao mais antigo.
+
+## Código original
+
+O erro chega apontando para o código comprimido, como `app.js:1:48211`. Antes de gravar, `processar` baixa o mapa que o próprio site publica (`app.js.map`) e troca o ponto pelo arquivo, a linha e o trecho originais. Se não houver mapa, mostra o trecho do arquivo como ele está no ar.
+
+- Só baixa do endereço do próprio projeto, sem seguir redirecionamento, até 6 MB e 4 segundos. Se falhar, o erro é gravado como veio.
+- Os erros continuam agrupados pelo código comprimido. O mesmo erro pode abrir de novo depois de uma publicação.
+- Quem está com uma versão antiga guardada no navegador pode ver o trecho errado, porque o mapa no ar é sempre o da última publicação.
+
+## Situação e velocidade
+
+A página [`/situacao`](https://81a0hhino9.execute-api.us-east-2.amazonaws.com/situacao) é aberta. Mostra se cada site está no ar, os últimos 90 dias e a velocidade de quem visitou.
+
+O SDK mede LCP, CLS, INP e TTFB quando recebe `speed: true`, e envia só os números, uma vez por visita. Cada número soma um numa faixa do dia. Assim dá para calcular o percentil sem guardar visita nenhuma, com erro de até 9%. O Corpora e o Dozy não medem velocidade: eles só enviam o erro técnico.
+
+Se a AWS inteira cair, a página cai junto.
 
 ## Vigia
 

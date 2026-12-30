@@ -32,7 +32,11 @@ jobs:
         run: |
           for nome in receber processar painel vigia exportar; do
             (cd "aws/dist/$nome" && zip -q "../$nome.zip" index.mjs)
-            aws lambda update-function-code --function-name "monitor-de-erros-$nome" --zip-file "fileb://aws/dist/$nome.zip" --query LastUpdateStatus --output text
+            if ! aws lambda update-function-code --function-name "monitor-de-erros-$nome" --zip-file "fileb://aws/dist/$nome.zip" --query LastUpdateStatus --output text; then
+              [ "$nome" = exportar ] || exit 1
+              echo "::warning::A função exportar ainda não existe na AWS. Rode aws/publicar.sh no CloudShell."
+              continue
+            fi
             aws lambda wait function-updated-v2 --function-name "monitor-de-erros-$nome"
           done
       - name: Conferir se a API no ar aceita todos os sites
