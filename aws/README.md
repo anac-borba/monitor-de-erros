@@ -144,7 +144,7 @@ pip install 'moto[server,dynamodb,sqs,ssm]'
 npm run aws:testar
 ```
 
-Onze testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, mensagem repetida, regressão, pico, limites, painel, vigia e exportação.
+Quatorze testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, código original, mensagem repetida, regressão, pico, limites, velocidade, painel, vigia, situação e exportação.
 
 ## Limites
 

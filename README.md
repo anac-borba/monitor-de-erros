@@ -76,7 +76,7 @@ A leitura dos mapas é feita aqui mesmo, sem biblioteca (`src/sourcemap.ts`). O 
 
 ```bash
 npm install
-npm test           # 19 testes
+npm test           # 48 testes
 npm run typecheck  # TypeScript estrito
 ```
 
@@ -125,6 +125,10 @@ O [modelo de ameaças](docs/ameacas.md) lista o que pode ser atacado, o que resp
 
 - **Acessos ao painel:** o botão "Acessos" mostra quem entrou e quem errou o token, com navegador, hora e só o começo do IP. Dez tokens errados bloqueiam o endereço por 15 minutos e mandam um aviso ao webhook.
 - **Avisos assinados:** com `ALERT_SECRET`, cada aviso leva `X-Monitor-Timestamp` e `X-Monitor-Signature`, o HMAC-SHA256 de `hora.corpo`. Quem recebe usa `conferir`, de [`src/assinatura.ts`](src/assinatura.ts), sobre o corpo cru. Avisos com mais de 5 minutos são recusados. O Discord ignora esses cabeçalhos; eles servem para um servidor seu.
+
+## Ataque a uma cópia
+
+Uma vez por semana, um [fluxo](.github/workflows/ataque.yml) liga uma cópia com dados inventados e a ataca com pedidos aleatórios (Schemathesis) e com o OWASP ZAP. O que está no ar nunca é o alvo. Para repetir: `./seguranca/atacar.sh`.
 
 ## Versão para a AWS
 

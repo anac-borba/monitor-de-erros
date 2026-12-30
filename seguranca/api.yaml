@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info: {title: Monitor de Erros, version: "1"}
+servers: [{url: "http://127.0.0.1:8300"}]
+components:
+  parameters:
+    projeto: {name: projeto, in: path, required: true, schema: {type: integer, enum: [1, 2]}}
+    problema: {name: problema, in: path, required: true, schema: {type: integer, minimum: 0}}
+paths:
+  /:
+    get: {responses: {"200": {description: painel}}}
+  /api/chave-do-alvo/events:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                type: {type: string}
+                message: {type: string}
+                stack: {type: string, example: "TypeError: x\n    at pagar (https://alvo.exemplo/app.js:10:5)"}
+                url: {type: string}
+                release: {type: string}
+                user: {}
+                tags: {type: object}
+                breadcrumbs: {type: array, items: {type: object, properties: {ts: {}, kind: {}, text: {}}}}
+      responses: {default: {description: qualquer}}
+  /api/acessos:
+    get: {responses: {default: {description: qualquer}}}
+  /api/projects:
+    get: {responses: {default: {description: qualquer}}}
+    post:
+      requestBody: {content: {application/json: {schema: {type: object, properties: {name: {type: string}, origin: {type: string}}}}}}
+      responses: {default: {description: qualquer}}
+  /api/projects/{projeto}/issues:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/projeto"
+        - {name: status, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+      responses: {default: {description: qualquer}}
+  /api/projects/{projeto}/sourcemaps:
+    post:
+      parameters:
+        - $ref: "#/components/parameters/projeto"
+        - {name: release, in: query, schema: {type: string}}
+        - {name: file, in: query, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version: {enum: [3]}
+                mappings: {type: string, pattern: "^[A-Za-z0-9+/;,]*$"}
+                sources: {type: array, items: {}}
+                sourcesContent: {type: array, items: {}}
+                names: {type: array, items: {}}
+      responses: {default: {description: qualquer}}
+  /api/issues/{problema}:
+    get:
+      parameters: [{$ref: "#/components/parameters/problema"}]
+      responses: {default: {description: qualquer}}
+  /api/issues/{problema}/{acao}:
+    post:
+      parameters:
+        - $ref: "#/components/parameters/problema"
+        - {name: acao, in: path, required: true, schema: {enum: [resolve, ignore, reopen]}}
+      responses: {default: {description: qualquer}}
