@@ -7,6 +7,8 @@ export interface InitOptions {
   user?: string;
   /** Send only the error type, the message without quoted text and the code location: no breadcrumbs, visitor id, query or hash. Default false. */
   private?: boolean;
+  /** Measures page speed (LCP, CLS, INP, TTFB) and sends only the numbers, once per visit. */
+  speed?: boolean;
   /** Fraction of errors to send, 0..1. Default 1. */
   sampleRate?: number;
 }

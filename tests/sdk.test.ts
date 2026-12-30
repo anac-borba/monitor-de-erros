@@ -51,6 +51,12 @@ test("modo privado: o que serve para achar o erro continua indo", () => {
   assert.equal(p.ultimo().stack.split("\n").length, 2);
 });
 
+test("aviso do navegador que não é erro da página fica de fora", () => {
+  const p = pagina({});
+  p.ouvintes.error!({ message: "ResizeObserver loop completed with undelivered notifications.", filename: "https://site.com/", lineno: 0, colno: 0 });
+  assert.equal(p.enviados.length, 0);
+});
+
 test("modo normal: o clique num campo não leva o que foi digitado", () => {
   const p = pagina({});
   const campo = { tagName: "INPUT", id: "senha", type: "password", value: "minha-senha", getAttribute: () => null, closest() { return campo; } };
