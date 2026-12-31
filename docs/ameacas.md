@@ -45,7 +45,7 @@ flowchart LR
 
 - **Erros falsos.** Alguém pode encher um projeto de lixo dentro do limite. O estrago é uma lista poluída.
 - **Velocidade falsa.** A chave é pública, então alguém pode enviar números inventados e estragar a média de um site.
-- **Uma pessoa só com o token.** Não há contas separadas nem segundo fator no painel.
+- **Token do painel.** Sem nenhuma conta criada, um segredo só abre tudo. Depois da primeira, ele cria e tira pessoas, mas não lê.
 - **Limpeza por padrões.** Um nome próprio fora de aspas, num site sem o modo privado, passa.
 - **O limite vale por cópia da função.** Com várias cópias ligadas, passa mais do que o número configurado, até o teto da entrada.
 
