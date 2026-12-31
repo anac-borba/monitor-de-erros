@@ -281,10 +281,10 @@ resource "aws_sns_topic_subscription" "email" {
 
 resource "aws_cloudwatch_metric_alarm" "alarme" {
   for_each = {
-    eventos-perdidos  = { texto = "Eventos que falharam cinco vezes", espaco = "AWS/SQS", medida = "ApproximateNumberOfMessagesVisible", de = { QueueName = aws_sqs_queue.falhas.name }, conta = "Maximum", periodo = 300, limite = 1 }
-    fila-atrasada     = { texto = "Eventos esperando há mais de dez minutos", espaco = "AWS/SQS", medida = "ApproximateAgeOfOldestMessage", de = { QueueName = aws_sqs_queue.fila.name }, conta = "Maximum", periodo = 300, limite = 600 }
-    entrada-com-erro  = { texto = "A função que recebe os eventos está falhando", espaco = "AWS/Lambda", medida = "Errors", de = { FunctionName = aws_lambda_function.funcao["receber"].function_name }, conta = "Sum", periodo = 300, limite = 1 }
-    vigia-com-erro    = { texto = "A função que vigia os sites está falhando", espaco = "AWS/Lambda", medida = "Errors", de = { FunctionName = aws_lambda_function.funcao["vigia"].function_name }, conta = "Sum", periodo = 3600, limite = 1 }
+    eventos-perdidos = { texto = "Eventos que falharam cinco vezes", espaco = "AWS/SQS", medida = "ApproximateNumberOfMessagesVisible", de = { QueueName = aws_sqs_queue.falhas.name }, conta = "Maximum", periodo = 300, limite = 1 }
+    fila-atrasada    = { texto = "Eventos esperando há mais de dez minutos", espaco = "AWS/SQS", medida = "ApproximateAgeOfOldestMessage", de = { QueueName = aws_sqs_queue.fila.name }, conta = "Maximum", periodo = 300, limite = 600 }
+    entrada-com-erro = { texto = "A função que recebe os eventos está falhando", espaco = "AWS/Lambda", medida = "Errors", de = { FunctionName = aws_lambda_function.funcao["receber"].function_name }, conta = "Sum", periodo = 300, limite = 1 }
+    vigia-com-erro   = { texto = "A função que vigia os sites está falhando", espaco = "AWS/Lambda", medida = "Errors", de = { FunctionName = aws_lambda_function.funcao["vigia"].function_name }, conta = "Sum", periodo = 3600, limite = 1 }
   }
   alarm_name          = "${var.nome}-${each.key}"
   alarm_description   = each.value.texto
