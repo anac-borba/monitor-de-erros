@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { clip, prepareEvent, type IncomingEvent } from "./evento.ts";
 import { scrub } from "./scrub.ts";
 import { SourceMap } from "./sourcemap.ts";
@@ -52,7 +52,13 @@ export class Monitor {
 
   constructor(path = ":memory:", private onAlert: (a: Alert) => void = () => {}, private now = () => Date.now(), salt?: string) {
     this.db = new DatabaseSync(path);
-    this.db.exec("PRAGMA journal_mode=WAL;" + SCHEMA);
+    this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;" + SCHEMA);
+    const preparar = this.db.prepare.bind(this.db), prontos = new Map<string, StatementSync>();
+    this.db.prepare = (sql) => {
+      const pronto = prontos.get(sql) ?? preparar(sql);
+      prontos.set(sql, pronto);
+      return pronto;
+    };
     if (!this.db.prepare("SELECT 1 FROM pragma_table_info('issues') WHERE name = 'spike_at'").get()) this.db.exec("ALTER TABLE issues ADD COLUMN spike_at INTEGER");
     this.salt = salt ?? this.savedSalt();
   }

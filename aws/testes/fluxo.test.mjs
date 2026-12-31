@@ -11,7 +11,8 @@ Object.assign(process.env, { AWS_ENDPOINT_URL: `http://127.0.0.1:${PORTA}`, AWS_
   TABELA: "monitor-de-erros", PROJETOS: "Loja|https://loja.exemplo|chave-da-loja", ENDERECO: "https://monitor.exemplo" });
 
 const avisos = [];
-const discord = createServer((req, res) => { let s = ""; req.on("data", (c) => (s += c)).on("end", () => { avisos.push({ texto: JSON.parse(s).text, assinatura: req.headers["x-monitor-signature"] }); res.end(); }); });
+let discordForaDoAr = false;
+const discord = createServer((req, res) => { let s = ""; req.on("data", (c) => (s += c)).on("end", () => { avisos.push({ texto: JSON.parse(s).text, assinatura: req.headers["x-monitor-signature"] }); if (discordForaDoAr) res.statusCode = 500; res.end(); }); });
 let moto, sqs, receber, processar, painel, vigia, exportar;
 
 before(async () => {
@@ -261,4 +262,77 @@ test("situação: página aberta, sem token, com o histórico e a velocidade", a
   assert.ok(espiral.velocidade.lcp.valor >= 1200 && espiral.velocidade.lcp.valor < 1320, String(espiral.velocidade.lcp.valor));
   assert.deepEqual(kv.velocidade, {});
   assert.doesNotMatch(r.body, /cora, ci|token|TypeError/);
+});
+
+test("aviso que não chegou ao Discord sai na próxima hora, uma vez só", async () => {
+  avisos.length = 0; discordForaDoAr = true;
+  await enviar(erro({ type: "SemAviso" }), { ip: "10.12.0.1" });
+  await esvaziar();
+  discordForaDoAr = false; avisos.length = 0;
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, opcoes) => String(url).startsWith("http://127.0.0.1") ? original(url, opcoes) : new Response("<title>Testes - passing</title>");
+  try {
+    assert.equal((await vigia({ pausa: 1 })).reenviados, 0, "espera cinco minutos, para não competir com quem processa");
+    const r = await vigia({ pausa: 1, agora: Date.now() + 10 * 60_000 });
+    assert.equal(r.reenviados, 1);
+    assert.equal(avisos.filter((a) => /SemAviso/.test(a.texto)).length, 1);
+    assert.equal((await vigia({ pausa: 1, agora: Date.now() + 20 * 60_000 })).reenviados, 0);
+  } finally { globalThis.fetch = original; }
+});
+
+test("se a função cair depois de gravar, a segunda tentativa ainda avisa", async () => {
+  avisos.length = 0; discordForaDoAr = true;
+  await enviar(erro({ type: "Caiu" }), { ip: "10.12.0.2" });
+  const { Messages } = await sqs.send(new ReceiveMessageCommand({ QueueUrl: process.env.FILA, MaxNumberOfMessages: 1 }));
+  const lote = { Records: Messages.map((m) => ({ messageId: m.MessageId, body: m.Body })) };
+  await processar(lote);
+  discordForaDoAr = false; avisos.length = 0;
+  await processar(lote);
+  await processar(lote);
+  assert.equal(avisos.length, 1);
+  assert.equal((await problemas()).find((p) => p.type === "Caiu").count, 1);
+  await sqs.send(new DeleteMessageCommand({ QueueUrl: process.env.FILA, ReceiptHandle: Messages[0].ReceiptHandle }));
+});
+
+test("resumo da semana: sai na segunda, uma vez, com o que mudou desde o anterior", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, opcoes) => String(url).startsWith("http://127.0.0.1") ? original(url, opcoes) : new Response("<title>Testes - passing</title>");
+  const segunda = new Date(Date.now() + 86_400_000); segunda.setUTCHours(13, 0, 0, 0);
+  while (segunda.getUTCDay() !== 1) segunda.setUTCDate(segunda.getUTCDate() + 1);
+  const resumos = () => avisos.filter((a) => /Resumo da semana/.test(a.texto)).map((a) => a.texto);
+  try {
+    avisos.length = 0;
+    await vigia({ pausa: 1, agora: segunda - 3 * 3_600_000 });
+    assert.equal(resumos().length, 0, "ainda não são 9h em Brasília");
+    await vigia({ pausa: 1, agora: +segunda });
+    await vigia({ pausa: 1, agora: +segunda + 3_600_000 });
+    assert.equal(resumos().length, 1);
+    assert.match(resumos()[0], /Novos:.*Loja/);
+    assert.match(resumos()[0], /No ar:\*\* KV Raft em \d/);
+    assert.doesNotMatch(resumos()[0], /maria|NaN|undefined/);
+    avisos.length = 0;
+    for (let i = 0; i < 3; i++) await enviar(erro({ type: "Repetido" }), { ip: `10.13.0.${i}` });
+    await esvaziar();
+    avisos.length = 0;
+    await vigia({ pausa: 1, agora: +segunda + 7 * 86_400_000 });
+    assert.match(resumos()[0], /\*\*Erros:\*\* 3 ocorrências\. Loja teve 3/);
+  } finally { globalThis.fetch = original; }
+});
+
+test("painel com contas: o token sozinho deixa de ler", async () => {
+  const { codigo } = await import("../../src/pessoas.ts");
+  const nova = await admin("POST", "/api/pessoas", { nome: "Ana", papel: "leitura", senha: "uma senha comprida" });
+  assert.equal(nova.status, 201);
+  assert.equal((await admin("GET", "/api/projects")).status, 401);
+  const L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", segredo = Buffer.from([...nova.corpo.segredo].map((c) => L.indexOf(c).toString(2).padStart(5, "0")).join("").match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const corpo = { nome: "ana", senha: "uma senha comprida", codigo: codigo(segredo, Math.floor(Date.now() / 30_000)) };
+  const entrar = () => painel(pedido("POST", "/api/entrar", { corpo, ip: "10.14.0.1" }));
+  const r = await entrar(), { token } = JSON.parse(r.body);
+  assert.equal(r.statusCode, 200);
+  assert.equal((await entrar()).statusCode, 401, "código repetido");
+  const como = async (metodo, url, c) => (await painel(pedido(metodo, url, { corpo: c, ip: "10.14.0.2", headers: { "x-admin-token": token } }))).statusCode;
+  assert.equal(await como("GET", "/api/projects"), 200);
+  assert.equal(await como("POST", "/api/projects", { name: "x" }), 403);
+  assert.equal((await admin("DELETE", "/api/pessoas/Ana")).status, 200);
+  assert.equal(await como("GET", "/api/projects"), 401);
 });

@@ -25,5 +25,5 @@ export function textSender(url: string | undefined, secret?: string, log = conso
 
 export function webhookSender(url: string | undefined, baseUrl = "", log = console.error, secret?: string) {
   const send = textSender(url, secret, log);
-  return async (a: Alert): Promise<void> => { await send(alertText(a, baseUrl)); };
+  return async (a: Alert): Promise<string> => send(alertText(a, baseUrl));
 }

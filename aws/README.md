@@ -86,6 +86,8 @@ O SDK só avisa de erros em páginas que abriram. Uma quarta função, `vigia`, 
 
 Ela avisa no Discord quando algo quebra e quando volta, uma vez cada. Se o GitHub não responder, nada muda. O que quebra e volta dentro da mesma hora não gera aviso, de propósito.
 
+Toda segunda, às 9h de Brasília, ela manda um resumo da semana: quantos erros, quais são novos, o tempo que cada site ficou no ar e quais páginas ficaram mais lentas. Para ver um agora, use `{"resumo":true}` no comando abaixo.
+
 Para ver a mensagem chegar sem esperar um problema:
 
 ```bash
@@ -127,6 +129,17 @@ sam deploy --stack-name monitor-de-erros --resolve-s3 --capabilities CAPABILITY_
 
 Opcionais, também no Parameter Store: `/monitor-de-erros/webhook` (Discord ou Slack) e `/monitor-de-erros/segredo-avisos` (assinatura dos avisos).
 
+### Com Terraform
+
+[`terraform/`](terraform/main.tf) cria os mesmos recursos, para quem prefere:
+
+```bash
+npm ci && npm run aws:montar
+cd aws/terraform && terraform init && terraform apply -var email=SEU@EMAIL
+```
+
+O CI faz o plano numa AWS simulada e falha se ele tiver função, prazo, permissão, alarme ou limite diferente do SAM ([`igual.py`](terraform/igual.py)). Escolha um dos dois: usar ambos na mesma conta dá conflito de nomes.
+
 ### Atualizar pelo GitHub, sem guardar chave da AWS
 
 `github.yaml` cria um papel que só o ambiente `aws` deste repositório pode assumir, e que só troca o código das funções:
@@ -144,12 +157,12 @@ pip install 'moto[server,dynamodb,sqs,ssm]'
 npm run aws:testar
 ```
 
-Quatorze testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, código original, mensagem repetida, regressão, pico, limites, velocidade, painel, vigia, situação e exportação.
+Dezoito testes percorrem o caminho inteiro contra uma AWS simulada: envio, fila, agrupamento, código original, mensagem repetida, regressão, pico, limites, velocidade, painel, vigia, situação, exportação, contas, resumo e avisos que falharam.
 
 ## Limites
 
-- Ainda não recebe *source maps*: o código minificado aparece como chegou.
+- O código original só aparece quando o site publica o *source map* ao lado do arquivo.
 - O limite de envios por projeto vale por cópia da função. Quem segura um pico grande é o limite do API Gateway, de 20 pedidos por segundo.
 - O pico é contado em janelas fixas de 5 minutos.
-- Se a função cair entre gravar o erro e avisar o Discord, o aviso se perde, mas o erro aparece no painel.
+- Um aviso que não chegou ao Discord é reenviado de hora em hora por dois dias. Se a função cair logo depois de enviar, ele pode chegar duas vezes.
 - Ao apagar a stack, a tabela fica, para não perder dados por engano.

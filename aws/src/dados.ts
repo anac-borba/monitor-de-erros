@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand, type QueryCommandInput } from "@aws-sdk/lib-dynamodb";
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand, type QueryCommandInput } from "@aws-sdk/lib-dynamodb";
 import { rede, type Tipo } from "../../src/acessos.ts";
 import type { PreparedEvent } from "../../src/evento.ts";
 import type { Alert } from "../../src/store.ts";
@@ -18,8 +18,8 @@ const DESCANSO_PICO = 30 * 60_000;
 const MAX_FALHAS = 10;
 const BLOQUEIO = 15 * 60_000;
 
-const TableName = process.env.TABELA!;
-const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
+export const TableName = process.env.TABELA!;
+export const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const validade = (t: number, prazo: number) => Math.floor((t + prazo) / 1000);
 
 export interface Projeto { id: number; name: string; key: string; origin: string | null }
@@ -33,7 +33,7 @@ const configurados = (process.env.PROJETOS ?? "").split(";").map((p) => p.split(
 const fixos: Projeto[] = [...new Map([...configurados, ...PROJETOS.map(([name, key]) => [name, ORIGEM, key])]
   .map(([name, origin, key]) => [key!, { id: idDe(key!), name: name!, key: key!, origin: origin || null }])).values()];
 
-async function todos(input: Omit<QueryCommandInput, "TableName">, maximo = Infinity): Promise<any[]> {
+export async function todos(input: Omit<QueryCommandInput, "TableName">, maximo = Infinity): Promise<any[]> {
   const itens: any[] = [];
   let ExclusiveStartKey: QueryCommandInput["ExclusiveStartKey"];
   do {
@@ -68,7 +68,20 @@ export async function criarProjeto(name: string, origin?: string) {
 
 const chaveMeta = (id: number) => ({ pk: `I#${id}`, sk: "META" });
 
-export async function registrar({ id, projeto, issueId, ev }: Mensagem): Promise<Alert[]> {
+export interface Pendente { sk: string; aviso: Alert; ts: number }
+const PENDENTES = "AVISOS";
+
+const itensDoAviso = (id: string, avisos: Alert[], ts: number): Pendente[] => avisos.map((aviso, i) => ({ sk: `${id}#${i}`, aviso, ts }));
+
+/** Avisos gravados junto com o erro que ainda não chegaram ao Discord. */
+export async function avisosPendentes(id?: string): Promise<Pendente[]> {
+  return await todos({ KeyConditionExpression: id ? "pk = :p AND begins_with(sk, :i)" : "pk = :p", ConsistentRead: true,
+    ExpressionAttributeValues: { ":p": PENDENTES, ...(id ? { ":i": `${id}#` } : {}) } }, 50) as Pendente[];
+}
+
+export const avisoEntregue = (sk: string) => db.send(new DeleteCommand({ TableName, Key: { pk: PENDENTES, sk } }));
+
+export async function registrar({ id, projeto, issueId, ev }: Mensagem): Promise<Pendente[]> {
   for (let tentativa = 0; tentativa < 5; tentativa++) {
     const antes = (await db.send(new GetCommand({ TableName, Key: chaveMeta(issueId), ConsistentRead: true }))).Item;
     const chavePessoa = { pk: `I#${issueId}`, sk: `U#${ev.userHash}` };
@@ -98,6 +111,7 @@ export async function registrar({ id, projeto, issueId, ev }: Mensagem): Promise
       janela_inicio: mesmaJanela ? antes.janela_inicio : ev.ts, janela_n, spike_at, versao,
       gpk: `P#${projeto.id}#${status}`, gsk: last_seen, expira: validade(last_seen, GUARDAR_DIAS * DIA),
     };
+    const pendentes = itensDoAviso(id, avisos, Date.now());
     const hora = Math.floor(ev.ts / HORA), vaga = String(count % GUARDAR_EVENTOS).padStart(3, "0");
     try {
       await db.send(new TransactWriteCommand({ TransactItems: [
@@ -109,12 +123,13 @@ export async function registrar({ id, projeto, issueId, ev }: Mensagem): Promise
           frames: ev.frames.slice(0, 30), breadcrumbs: ev.breadcrumbs, tags: ev.tags, expira: validade(ev.ts, GUARDAR_DIAS * DIA) } } },
         { Update: { TableName, Key: { pk: `H#${projeto.id}`, sk: `${hora}#${issueId}` }, UpdateExpression: "ADD n :um SET expira = :e",
           ExpressionAttributeValues: { ":um": 1, ":e": validade(ev.ts, 2 * DIA) } } },
+        ...pendentes.map((p) => ({ Put: { TableName, Item: { pk: PENDENTES, ...p, expira: validade(p.ts, 2 * DIA) } } })),
         ...(pessoaNova ? [{ Put: { TableName, Item: { ...chavePessoa, expira: validade(ev.ts, GUARDAR_DIAS * DIA) } } }] : []),
       ] }));
-      return avisos;
+      return pendentes;
     } catch (e: any) {
       if (e.name !== "TransactionCanceledException") throw e;
-      if (e.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed") return [];
+      if (e.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed") return avisosPendentes(id);
     }
   }
   throw new Error("muita disputa pelo mesmo problema");
@@ -180,9 +195,9 @@ export async function registrarVisita({ id, projeto, ts, velocidade }: Visita): 
   }
 }
 
-export async function velocidades(dias: number, agora = Date.now()) {
+export async function velocidades(dias: number, agora = Date.now(), ate = agora) {
   return Promise.all(fixos.map(async ({ id, key }) => {
-    const itens = await todos({ KeyConditionExpression: "pk = :p AND sk >= :d", ExpressionAttributeValues: { ":p": `V#${id}`, ":d": dia(agora - dias * DIA) } });
+    const itens = await todos({ KeyConditionExpression: "pk = :p AND sk BETWEEN :d AND :f", ExpressionAttributeValues: { ":p": `V#${id}`, ":d": dia(agora - dias * DIA), ":f": dia(ate) } });
     const juntas = new Map<Medida, Map<number, number>>();
     for (const item of itens) for (const [campo, n] of Object.entries(item)) {
       const [, m, f] = campo.match(/^(lcp|inp|ttfb|cls)_(\d+)$/) ?? [];

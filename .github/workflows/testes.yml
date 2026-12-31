@@ -2,7 +2,7 @@ name: Testes
 
 on:
   push:
-    branches: [main]
+    branches: [main, lote]
   pull_request:
 
 permissions:
@@ -23,6 +23,7 @@ jobs:
       - run: npm test
         working-directory: sdk-npm
       - run: npm run cobertura >> $GITHUB_STEP_SUMMARY
+      - run: set -o pipefail; npm run -s carga -- 5 50 | tee -a $GITHUB_STEP_SUMMARY
 
   imagem:
     runs-on: ubuntu-latest
@@ -49,3 +50,31 @@ jobs:
       - run: pip install 'moto[server,dynamodb,sqs,ssm]' cfn-lint
       - run: cfn-lint aws/template.yaml aws/github.yaml
       - run: npm run aws:testar
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run aws:montar
+      - run: pip install 'moto[server,all]' pyyaml
+      - name: Criar tudo numa AWS simulada e comparar com o SAM
+        working-directory: aws/terraform
+        env:
+          AWS_ACCESS_KEY_ID: teste
+          AWS_SECRET_ACCESS_KEY: teste
+          AWS_ENDPOINT_URL: http://127.0.0.1:5000
+          TF_VAR_email: teste@exemplo.com
+        run: |
+          moto_server -p 5000 > /dev/null 2>&1 &
+          sleep 4
+          terraform version
+          terraform fmt -check -diff
+          terraform init -input=false > /dev/null
+          terraform validate
+          terraform plan -input=false -out plano > /dev/null
+          terraform show -json plano > plano.json
+          python igual.py plano.json

@@ -111,6 +111,7 @@ O SDK também está pronto para o npm em [`sdk-npm/`](sdk-npm), como **monitor-d
 | Variável | Para que serve |
 |---|---|
 | `ADMIN_TOKEN` | Senha do painel. Sem ela, o painel fica aberto |
+| `PER_MINUTE` | Quantos erros por minuto cada projeto pode enviar (padrão: 120) |
 | `TRUST_PROXY` | Use `1` só atrás de um proxy seu (nginx, Cloudflare). Aí o limite por IP lê o `X-Forwarded-For`; sem isso, o cabeçalho é ignorado para ninguém furar o limite |
 | `PROJETOS` | Projetos criados ao iniciar, com chave fixa: `Nome\|https://origem\|chave`, separados por `;` |
 | `ALERT_WEBHOOK` | Endereço do webhook para os avisos |
@@ -133,6 +134,30 @@ Uma vez por semana, um [fluxo](.github/workflows/ataque.yml) liga uma cópia com
 ## Versão para a AWS
 
 A pasta [`aws/`](aws/README.md) tem uma versão sem servidor fixo, que não esquece os erros quando reinicia. Os eventos passam por uma fila e ficam no DynamoDB. O agrupamento, a limpeza de dados pessoais, o painel e o SDK são os mesmos. Ela foi publicada na minha conta em 25/12/2026 e recebe os erros de todos os meus sites ([telas](aws/README.md#no-ar)).
+
+## Quanto aguenta
+
+`npm run carga` liga o servidor, manda erros por várias conexões ao mesmo tempo e confere se o painel contou todos. Roda a cada mudança e falha se um se perder. Numa máquina de 2 núcleos, com 50 conexões:
+
+| Medida | Valor |
+|---|---|
+| Erros por segundo | 2.671 |
+| Metade respondeu em até | 18 ms |
+| 99% em até | 36 ms |
+| Perdidos, de 26.751 | 0 |
+
+A primeira medição deu 1.346 por segundo. O servidor preparava as mesmas consultas a cada erro; guardar as consultas prontas e deixar o banco juntar as gravações no disco dobrou o número. O custo: se a energia cair, os últimos instantes podem se perder, sem corromper o banco.
+
+## Contas no painel
+
+Com `ADMIN_TOKEN`, o painel começa com um segredo só. Para cada pessoa ter a própria conta, com senha e código do celular:
+
+```bash
+MONITOR=https://seu-monitor TOKEN=token-do-painel node scripts/pessoa.mjs criar "Ana" admin    # ou leitura
+MONITOR=https://seu-monitor TOKEN=token-do-painel node scripts/pessoa.mjs tirar "Ana"          # vale na hora
+```
+
+Depois da primeira conta, o token sozinho não lê mais nada: só cria e tira pessoas. Quem tem *leitura* vê tudo e não muda nada. A sessão dura 12 horas e o mesmo código não serve duas vezes.
 
 ## Limites
 

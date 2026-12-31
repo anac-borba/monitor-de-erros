@@ -4,6 +4,11 @@ Todas as versões do projeto, da mais nova para a mais antiga.
 
 ## Próxima versão
 
+- **Segurança:** contas no painel com senha e código do celular, para administrar ou só ver. Depois da primeira, o token sozinho não lê mais nada.
+- Resumo semanal no Discord, toda segunda às 9h: erros novos, sites fora do ar e páginas que ficaram mais lentas.
+- **Correção na AWS:** um aviso não se perde mais se o Discord estiver fora do ar ou a função cair. Ele é gravado junto com o erro e reenviado.
+- O servidor aguenta o dobro de erros por segundo, com um teste de carga que confere se algum se perdeu.
+- A infraestrutura da AWS também em Terraform, comparada com o SAM a cada mudança.
 - **Privacidade:** o SDK não envia mais o que vem depois do `#` no endereço da página, onde alguns sites guardam o que a pessoa escreveu.
 - **Correção:** um item nulo no rastro de cliques fazia o servidor responder 500 e perder o erro inteiro.
 - **Correção:** quem identificava as pessoas por um objeto (`user: { id: 1 }`) via todas contadas como a mesma.

@@ -1,7 +1,8 @@
-import { timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Acessos } from "./acessos.ts";
+import { cofreSqlite } from "./cofre.ts";
+import { impedido, Portaria, Recusa, type Quem } from "./pessoas.ts";
 import { panelPolicy } from "./politica.ts";
 import { RateLimiter } from "./ratelimit.ts";
 import { InputError, type Monitor } from "./store.ts";
@@ -50,11 +51,8 @@ export function createApp(mon: Monitor, opt: Options = {}) {
     req.on("error", fail);
   });
 
-  const isAdmin = (req: IncomingMessage) => {
-    if (!opt.adminToken) return true;
-    const got = Buffer.from(String(req.headers["x-admin-token"] ?? "")), want = Buffer.from(opt.adminToken);
-    return got.length === want.length && timingSafeEqual(got, want);
-  };
+  const portaria = opt.adminToken ? new Portaria(cofreSqlite(mon.db), opt.adminToken) : null;
+  const semToken: Quem = { nome: null, pode: { ler: true, mudar: true, pessoas: false } };
 
   return createServer(async (req, res) => {
     const [path = "/", query = ""] = (req.url ?? "/").split("?", 2);
@@ -87,12 +85,27 @@ export function createApp(mon: Monitor, opt: Options = {}) {
       if (path === "/demo/api/pedido" && opt.demo) return send(res, 500, { error: "falha simulada no servidor" });
 
       if (path.startsWith("/api/")) {
-        if (opt.adminToken) {
+        let quem: Quem | null = semToken;
+        if (portaria) {
           const ip = clientIp(req), ua = req.headers["user-agent"], espera = acessos.espera(ip);
           if (espera) return send(res, 429, { error: `muitas tentativas; tente de novo em ${Math.ceil(espera / 60)} min` }, { "Retry-After": String(espera) });
-          if (!isAdmin(req)) { if (req.headers["x-admin-token"]) acessos.recusou(ip, ua); return send(res, 401, { error: "token inválido" }); }
+          if (path === "/api/entrar" && req.method === "POST") {
+            const sessao = await portaria.entrar(parseJson(await readBody(req)));
+            if (sessao) return send(res, 200, sessao);
+            acessos.recusou(ip, ua);
+            return send(res, 401, { error: "nome, senha ou código errado" });
+          }
+          quem = await portaria.quem(req.headers["x-admin-token"]?.toString());
+          if (!quem) { if (req.headers["x-admin-token"]) acessos.recusou(ip, ua); return send(res, 401, { error: "token inválido" }); }
+          const motivo = impedido(quem, req.method ?? "GET", path);
+          if (motivo) return send(res, quem.pode.ler ? 403 : 401, { error: motivo });
           if (path === "/api/projects" && req.method === "GET") acessos.entrou(ip, ua);
+          if (path === "/api/pessoas" && req.method === "GET") return send(res, 200, await portaria.listar());
+          if (path === "/api/pessoas" && req.method === "POST") return send(res, 201, await portaria.criar(parseJson(await readBody(req))));
+          const uma = path.match(/^\/api\/pessoas\/([^/]+)$/);
+          if (uma && req.method === "DELETE") { await portaria.tirar(decodeURIComponent(uma[1]!)); return send(res, 200, { ok: true }); }
         }
+        if (req.method === "GET" && path === "/api/eu") return send(res, 200, { nome: quem.nome, mudar: quem.pode.mudar });
         if (req.method === "GET" && path === "/api/acessos") return send(res, 200, acessos.lista());
         if (req.method === "GET" && path === "/api/projects") return send(res, 200, mon.projects());
         if (req.method === "POST" && path === "/api/projects") {
@@ -120,7 +133,8 @@ export function createApp(mon: Monitor, opt: Options = {}) {
       send(res, 404, { error: "não encontrado" });
     } catch (e: any) {
       if (res.headersSent) return res.destroy();
-      if (e instanceof InputError) return send(res, e.status, { error: e.message });
+      if (e instanceof InputError || e instanceof Recusa) return send(res, e.status, { error: e.message });
+      if (e instanceof URIError) return send(res, 400, { error: "endereço inválido" });
       console.error(e);
       send(res, 500, { error: "erro interno" });
     }

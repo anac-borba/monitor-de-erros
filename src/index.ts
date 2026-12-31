@@ -26,6 +26,6 @@ if (days > 0) {
   mon.prune(days);
   setInterval(() => mon.prune(days), 24 * 3_600_000).unref();
 }
-createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo, trustProxy: process.env.TRUST_PROXY === "1", onLock: textSender(process.env.ALERT_WEBHOOK, process.env.ALERT_SECRET) }).listen(port, () => {
+createApp(mon, { adminToken: process.env.ADMIN_TOKEN, demo, perMinute: Number(process.env.PER_MINUTE) || undefined, trustProxy: process.env.TRUST_PROXY === "1", onLock: textSender(process.env.ALERT_WEBHOOK, process.env.ALERT_SECRET) }).listen(port, () => {
   console.log(`Painel: ${base}` + (demo ? `  ·  Página de teste: ${base}/demo` : ""));
 });

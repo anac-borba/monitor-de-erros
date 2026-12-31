@@ -7,3 +7,7 @@ __pycache__/
 aws/dist/
 .aws-sam/
 samconfig.toml
+aws/terraform/.terraform/
+aws/terraform/.pacotes/
+aws/terraform/plano*
+aws/terraform/*.tfstate*

@@ -13,6 +13,7 @@
     "test": "node --disable-warning=ExperimentalWarning --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "cobertura": "node --experimental-test-coverage --test-reporter=tap --disable-warning=ExperimentalWarning --import tsx --test --test-coverage-include='src/**' --test-coverage-include='sdk/**' tests/*.test.ts | sed -n '/start of coverage report/,/end of coverage report/p' | sed 's/^# //'",
+    "carga": "node scripts/carga.mjs",
     "demo:site": "node demo/montar.mjs",
     "aws:montar": "node aws/montar.mjs",
     "aws:testar": "npm run aws:montar && node --test aws/testes/*.test.mjs"

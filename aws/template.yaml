@@ -131,7 +131,7 @@ Resources:
         Variables: { ENDERECO: !Sub "https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}" }
       Policies:
         - Statement:
-            - { Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource: !GetAtt Tabela.Arn }
+            - { Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:DeleteItem"], Resource: !GetAtt Tabela.Arn }
             - Effect: Allow
               Action: ssm:GetParameters
               Resource:
@@ -156,7 +156,7 @@ Resources:
       Policies:
         - Statement:
             - Effect: Allow
-              Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
+              Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:DeleteItem"]
               Resource: [!GetAtt Tabela.Arn, !Sub "${Tabela.Arn}/index/por-situacao"]
             - Effect: Allow
               Action: ssm:GetParameters
@@ -177,9 +177,13 @@ Resources:
       CodeUri: dist/vigia/
       Timeout: 150
       LoggingConfig: { LogGroup: !Ref RegistrosVigia }
+      Environment:
+        Variables: { ENDERECO: !Sub "https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}" }
       Policies:
         - Statement:
             - { Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem"], Resource: !GetAtt Tabela.Arn, Condition: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": [VIGIA] } } }
+            - { Effect: Allow, Action: ["dynamodb:Query", "dynamodb:DeleteItem"], Resource: !GetAtt Tabela.Arn, Condition: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": [AVISOS, PROJETOS, "V#*"] } } }
+            - { Effect: Allow, Action: "dynamodb:Query", Resource: !Sub "${Tabela.Arn}/index/por-situacao" }
             - Effect: Allow
               Action: ssm:GetParameters
               Resource:
